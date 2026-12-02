@@ -1,0 +1,31 @@
+name: Publish Rival64 v0.2.0
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-rival64.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import verified public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://rival64.vercel.app/downloads/Rival64-source.zip -o "$RUNNER_TEMP/source.zip"
+          echo "07d2fbc69540893fe24274bf00de6728f6bd596d83cafe41998e9644c42164ff  $RUNNER_TEMP/source.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          cp -a "$RUNNER_TEMP/source/Rival64/." .
+          echo 'c694c1875e8b7293f6e6aca8092f20a375550f3bd5b1864a7bdcef0d5a40026e  public/downloads/Rival64.apk' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          if ! git diff --cached --quiet; then git commit -m 'Publish Rival64 v0.2.0 source and signed Android app'; fi
+          git push origin HEAD:main
+          if ! gh release view v0.2.0 >/dev/null 2>&1; then
+            gh release create v0.2.0 public/downloads/Rival64.apk --target "$(git rev-parse HEAD)" --title 'Rival64 v0.2.0' --notes 'Signed Android client for Rival64. Play in a browser at https://rival64.vercel.app/.'
+          fi
