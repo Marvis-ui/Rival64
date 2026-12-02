@@ -1,0 +1,8 @@
+node_modules/
+android/build/
+android/dist/
+public/engine/
+public/downloads/Rival64-source.zip
+*.p12
+*.jks
+.data/

@@ -1,0 +1,15 @@
+{
+  "name": "rival64",
+  "version": "0.2.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/local.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "stockfish.js": "10.0.2"
+  }
+}

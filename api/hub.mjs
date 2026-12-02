@@ -1,0 +1,57 @@
+import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
+import {user,auth,profile,remember,logout} from '../lib/accounts.mjs';
+import {clubs} from '../lib/clubs.mjs';
+import {Chess} from '../lib/rules.mjs';
+import {fresh,roomKey} from '../lib/rooms.mjs';
+const gameId=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
+function parse(pgn){if(typeof pgn!=='string'||pgn.length>95000)fail('Invalid PGN.');const c=new Chess();if(!c.load_pgn(pgn,{sloppy:true})||!c.history().length)fail('No legal game was found in that PGN.');return c;}
+export default wrapper(async(req,res,b)=>{
+ const action=b.action||req.query.action||'profile';
+ if(req.method!=='POST'&&action!=='profile')fail('Use POST.',405);
+ if(['register','login'].includes(action))return auth(action,b,res);
+ if(action==='logout')return logout(req,res);
+ const name=await user(req);
+ if(action==='profile')return profile(name);
+ if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
+ if(action==='report'){
+  if(!name||!gameId(b.id)||!['Fair play','Abuse','Game issue'].includes(b.reason))fail('Sign in and select a reason.');
+  const room=(await read(roomKey(b.id)))?.value;if(!room||![room.names?.b,room.names?.w].includes(name))fail('You must have played in this match.',403);
+  await change('reports/'+b.id+'-'+name,()=>({room:b.id,from:name,reason:b.reason,time:Date.now()}));return {};
+ }
+ if(action==='practice'){
+  if(!name)fail('Sign in to save personal puzzles.',401);const c=new Chess();if(!c.load(b.fen)||!c.move(b.san))fail('Invalid training position.');
+  await change('users/'+name,a=>{a.practice??=[];if(a.practice.some(p=>p.fen===b.fen))return;a.practice.unshift({fen:b.fen,san:b.san});return a;});return {};
+ }
+ if(action==='archive'){
+  if(!name)fail('Sign in to archive a game.',401);const c=parse(b.pgn),id=uuid();await change('archive/'+id,()=>({pgn:c.pgn(),name,title:String(b.title||'Imported game').slice(0,64)}));await remember(name,'imported',id);return {id};
+ }
+ if(action==='archived'){if(!gameId(b.id))fail('Invalid game.');const r=(await read('archive/'+b.id))?.value;if(!r||r.name!==name)fail('Game not found.',404);return r;}
+ if(action==='review-new'){
+  const c=parse(b.pgn),id=uuid();await change('review/'+id,()=>({pgn:c.pgn(),ply:0,fen:new Chess(c.header().FEN||undefined).fen(),last:Date.now()}));return {id};
+ }
+ if(action==='review-get'||action==='review-set'){
+  if(!gameId(b.id))fail('Invalid review.');return change('review/'+b.id,r=>{if(!r)fail('Unknown review.',404);if(action==='review-get')return;
+   const c=parse(r.pgn);if(!Number.isInteger(b.ply)||b.ply<0||b.ply>c.history().length||!new Chess().validate_fen(b.fen||'').valid)fail('Invalid variation.');
+   r.ply=b.ply;r.fen=b.fen;r.marks=(b.marks||[]).slice(0,8).filter(x=>/^[a-h][1-8]$/.test(x));r.last=Date.now();return r;});
+ }
+ if(action==='position'){
+  if(!new Chess().validate_fen(b.fen||'').valid)fail('Invalid position.');const c=new Chess(b.fen);if(c.game_over()||!['k','K'].every(x=>b.fen.split(' ')[0].includes(x)))fail('Select a playable position.');
+  const id=uuid(),key=uuid(),g=fresh(600,0,key);g.startFen=c.fen();g.turn=c.turn();g.series=1;g.names.w=name;await change(roomKey(id),()=>g);await remember(name,'games',id);return {id,key};
+ }
+ if(action==='import'){
+  let u;try{u=new URL(b.url);}catch{fail('Paste a Chess.com game URL.');}
+  const match=/^\/(?:analysis\/)?game\/(live|daily)\/(\d{1,15})(?:\/|$)/.exec(u.pathname);
+  if(!['www.chess.com','chess.com'].includes(u.hostname)||!match)fail('Use the share link from a finished Chess.com game.');
+  const headers={'User-Agent':'Rival64 chess app (https://rival64.vercel.app/)'};
+  const page=await fetch('https://www.chess.com/game/'+match[1]+'/'+match[2],{headers,signal:AbortSignal.timeout(6000)});
+  const html=page.ok?await page.text():'';
+  const date=b.month||html.match(/(?:datePublished|endDate|startDate)["' :]+(20\d\d-\d\d)/i)?.[1];
+  const player=b.player||html.match(/\/member\/([a-z0-9_-]+)/i)?.[1];
+  if(!/^[-\w]{2,40}$/.test(player||'')||!/^20\d\d-(0[1-9]|1[0-2])$/.test(date||''))return {details:true};
+  const url='https://api.chess.com/pub/player/'+encodeURIComponent(player.toLowerCase())+'/games/'+date.replace('-','/');
+  const response=await fetch(url,{headers,signal:AbortSignal.timeout(8000)});if(!response.ok)fail('Archive unavailable. Try a PGN export.');
+  const result=(await response.json()).games?.find(g=>g.url?.split('/').pop()===match[2]);if(!result?.pgn)fail('Finished game not found in that archive. Try PGN.');
+  return {pgn:result.pgn};
+ }
+ fail('Unknown action.',404);
+});

@@ -1,0 +1,1 @@
+{"buildCommand":"npm run build","outputDirectory":"public","rewrites":[{"source":"/api/rooms","destination":"/api/game"},{"source":"/api/rooms/:route*","destination":"/api/game?route=:route*"}]}
