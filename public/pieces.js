@@ -23,10 +23,11 @@ function pieceArt(type,color){
  const facets='<g class="faceted"><path d="'+facetedShapes[type]+'"/><path d="M14 35h20l5 7H9z"/><path class="engraving" d="'+innerDetail[type]+'"/></g>';
  const letters='<path d="M11 5h26l5 7v24l-5 7H11l-5-7V12z"/><text x="24" y="33" text-anchor="middle">'+type.toUpperCase()+'</text>';
  node.innerHTML='<svg viewBox="0 0 48 48" focusable="false"><g class="carving">'+silhouette+'</g>'+facets+'<g class="notation">'+letters+'</g></svg>';
+ node.dataset.man=color+type.toUpperCase();
  return node;
 }
 function glide(move){
- if(!move||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!move||document.documentElement.classList.contains('staticPieces')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const board=document.getElementById('board'),from=board.querySelector('[data-square="'+move.from+'"]'),to=board.querySelector('[data-square="'+move.to+'"]');
  const art=to?.querySelector('.pieceArt');if(!from||!art)return;
  const start=from.getBoundingClientRect(),end=to.getBoundingClientRect();

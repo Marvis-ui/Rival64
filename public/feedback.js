@@ -10,13 +10,18 @@ function unlockAudio(){
   } catch {}
 }
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlockAudio,{passive:true});
-soundToggle.onchange=()=>{
-  try {localStorage.setItem('r64-sound',soundToggle.checked?'on':'off');} catch {}
-  if(soundToggle.checked){unlockAudio();chessCue('move');}
-};
+
 function chessCue(kind){
-  if(!soundToggle.checked||chessAudio?.state!=='running')return;
+  if(!soundToggle.checked)return;
+  const pack=document.getElementById('soundSet').value;
+  const volume=Number(document.getElementById('volume').value)/100;
+  if(!volume)return;
+  if(['piano','nes','futuristic'].includes(pack)){
+    const file={move:'Move',capture:'Capture',check:'Check',mate:'Victory',finish:'Victory',loss:'Defeat',draw:'Draw'}[kind]||'Move';
+    const sound=new Audio('/sound/'+pack+'/'+file+'.mp3');sound.volume=volume;sound.play().catch(()=>{});return;
+  }
   const soft=document.getElementById('soundSet').value==='felt';
+  if(chessAudio?.state!=='running')return;
   const hits={move:[[0,1]],capture:[[0,.55],[.055,1.3]],check:[[0,1],[.12,.66]],mate:[[0,1.3],[.13,.77],[.31,.53]],draw:[[0,.8],[.17,.8]],finish:[[0,1],[.14,.6]]};
   for(const [delay,weight] of hits[kind]||hits.move){
     const rate=chessAudio.sampleRate,buffer=chessAudio.createBuffer(1,Math.ceil(rate*.15),rate);
@@ -27,7 +32,7 @@ function chessCue(kind){
       woodNoise=.52*woodNoise+.48*(Math.random()*2-1);
       const body=Math.sin(phase)*.34*Math.exp(-t*(soft?115:88))+Math.sin(phase*2.71)*.14*Math.exp(-t*142);
       const contact=woodNoise*Math.exp(-t*(soft?440:295))*(soft?.35:.85);
-      samples[i]=Math.min(1,t*rate/7)*(body+contact)*weight*(soft?.55:.83);
+      samples[i]=volume*Math.min(1,t*rate/7)*(body+contact)*weight*(soft?.55:.83);
     }
     const source=chessAudio.createBufferSource();source.buffer=buffer;source.connect(chessAudio.destination);source.start(chessAudio.currentTime+delay);
   }
@@ -56,7 +61,7 @@ function showGameResult(position,result,color,stamp,audible){
     $('resultTitle').textContent=summary.title;$('resultDetail').textContent=summary.detail;$('resultScore').textContent=summary.score;
     $('playAgain').hidden=online()&&!game.color;$('playAgain').textContent=online()?'Rematch options':'New game';
     if(!$('gameResult').open)$('gameResult').showModal();
-    if(audible)chessCue(summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
+    if(audible)chessCue(summary.title==='You lost'?'loss':summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
   }
   return summary.reason;
 }
