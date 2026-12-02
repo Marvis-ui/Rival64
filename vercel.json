@@ -1,1 +1,21 @@
-{"buildCommand":"npm run build","outputDirectory":"public","rewrites":[{"source":"/api/rooms","destination":"/api/game"},{"source":"/api/rooms/:route*","destination":"/api/game?route=:route*"}]}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/rooms",
+      "destination": "/api/game"
+    },
+    {
+      "source": "/api/rooms/:route*",
+      "destination": "/api/game?route=:route*"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/downloads/Rival64-source.zip",
+      "destination": "https://github.com/Marvis-ui/Rival64/archive/refs/heads/main.zip",
+      "permanent": false
+    }
+  ]
+}

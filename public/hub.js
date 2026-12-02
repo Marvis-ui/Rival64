@@ -59,7 +59,7 @@ async function reviewScreen(){
  show('Game review');if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
  if(query.get('archive')){const r=await call('archived',{id:query.get('archive')});return reviewGame(r.pgn);}
  if(query.get('gameId')){const r=await fetch('/api/rooms/'+encodeURIComponent(query.get('gameId')));const g=await r.json();if(g.phase!=='finished')bad('Review opens after the game finishes.');return reviewGame(gamePgn(g));}
- const p=panel('Import a finished game');const source=input(p,'Chess.com share link or PGN','textarea');
+ const duel=query.get('duel')==='1';const p=panel(duel?'Set up a position duel':'Import a finished game');if(duel){elem('p','Choose a move from a finished game, then challenge a friend to play that position. The rematch swaps colors.',p);btn(p,'Use a sample game',()=>reviewGame('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d6 9. h3 Nb8 10. d4 Nbd7',18));}const source=input(p,'Chess.com share link or PGN','textarea');
  const fallback=elem('div',null,p);fallback.hidden=true;const player=input(fallback,'One player’s Chess.com username'),month=input(fallback,'Month played');month.type='month';
  btn(p,'Open review',async()=>{let value=source.value.trim();if(/^https?:/.test(value)){const d=await call('import',{url:value,player:player.value,month:month.value});if(d.details){fallback.hidden=false;noticeHub('Add a player and month to locate this game in the public archive.');return;}value=d.pgn;}await reviewGame(value);});
  const saved=savedGame();if(saved?.moves?.length){btn(p,'Review last local game',()=>reviewGame(gamePgn({moves:saved.moves,startFen:saved.fen})));}link(p,' My saved games','/?tab=profile');
@@ -93,11 +93,11 @@ async function reviewGame(pgn,initial=0,variation=null){
  if(sessionReview)startSync();paint();
 }
 async function puzzleScreen(survival=false){
- show(survival?'Survival Run':'Puzzles');puzzleList??=await (await fetch('/puzzles.json')).json();let run=0,lives=3;
+ show(survival?'Survival Run':'Puzzles');puzzleList??=await (await fetch('/puzzles.json')).json();let run=0,lives=3;const todayFirst=query.get('daily')==='1';
  const day=Math.floor(Date.now()/86400000), seen=new Set();
  function puzzle(){
   hub.replaceChildren();const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(survival?'Daily survival':'Tactics',wrap);
-  const index=survival?(day*37+run*71)%puzzleList.length:Math.floor(Math.random()*puzzleList.length);if(!survival&&seen.has(index)&&seen.size<puzzleList.length)return puzzle();seen.add(index);
+  const index=todayFirst&&seen.size===0&&!survival?day%puzzleList.length:survival?(day*37+run*71)%puzzleList.length:Math.floor(Math.random()*puzzleList.length);if(!survival&&seen.has(index)&&seen.size<puzzleList.length)return puzzle();seen.add(index);
   const [id,fen,moves,rating]=puzzleList[index],sequence=moves.split(' '),c=new Chess(fen);uci(c,sequence[0]);let i=1,over=false;
   const info=elem('p',(c.turn()==='w'?'White':'Black')+' to move · Puzzle '+rating,left),status=elem('p','Find the best move.',right),stats=elem('p','',right);
   const score=()=>stats.textContent=survival?'Solved '+run+' · Lives '+lives:'Puzzle '+id;score();
@@ -142,7 +142,7 @@ if(!selectedTab&&id){
  const report=btn($('room'),'Report a game issue',async()=>{if(!game?.color)bad('Join a game first.');const reason=prompt('Reason: Fair play, Abuse, or Game issue','Game issue');if(!reason)return;try{await call('report',{id,reason});note('Your report was recorded.');}catch(e){note(e.message);}});report.style.fontSize='.85rem';
 }
 if(selectedTab){
- const screens={profile:accountScreen,review:reviewScreen,puzzles:puzzleScreen,clubs:community};
+ const screens={profile:accountScreen,review:reviewScreen,puzzles:()=>puzzleScreen(query.get("survival")==="1"),clubs:community};
  (screens[selectedTab]||accountScreen)().catch(e=>{noticeHub(e.message);});
 }
 $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';});
