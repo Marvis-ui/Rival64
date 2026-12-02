@@ -55,7 +55,7 @@ function mini(parent,chess,onMove,flipped=false){
   const sq=files[flipped?7-f:f]+(flipped?r+1:8-r),p=chess.get(sq);
   const b=elem('button',null,board,'sq '+((r+f)%2?'deep ':'')+(sq===selected?'selected ':'')+(targets.some(m=>m.to===sq)?'target ':'')+(p?'occupied':''));
   b.setAttribute('aria-label',sq+(p?' '+(p.color==='w'?'white ':'black ')+labels[p.type]:' empty'));
-  if(p)elem('span',glyph[p.type]+'\uFE0E',b,'piece '+(p.color==='w'?'white':''));
+  if(p)b.append(pieceArt(p.type,p.color));
   if(f===0)elem('small',String(flipped?r+1:8-r),b,'rank');if(r===7)elem('small',files[flipped?7-f:f],b,'file');
   b.onclick=async()=>{if(!onMove)return;const moves=targets.filter(m=>m.to===sq);if(moves.length){const promotion=moves[0].promotion?await promote():undefined;if(moves[0].promotion&&!promotion)return;
    const move=moves.find(m=>m.promotion===promotion)||moves[0];selected=null;try{await onMove(move);}catch(e){noticeHub(e.message);}

@@ -16,19 +16,21 @@ soundToggle.onchange=()=>{
 };
 function chessCue(kind){
   if(!soundToggle.checked||chessAudio?.state!=='running')return;
-  const patterns={move:[520],capture:[330,175],check:[620,835],mate:[523,659,784,1046],draw:[494,392,392],finish:[392,523,659]};
-  const notes=patterns[kind]||patterns.move;
-  notes.forEach((frequency,index)=>{
-    const start=chessAudio.currentTime+index*.095;
-    const oscillator=chessAudio.createOscillator(),gain=chessAudio.createGain();
-    const length=kind==='move'||kind==='capture'?.085:.19;
-    oscillator.type=kind==='capture'?'triangle':'sine';
-    oscillator.frequency.setValueAtTime(frequency,start);
-    oscillator.frequency.exponentialRampToValueAtTime(frequency*(kind==='move'?.46:.93),start+length);
-    gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(.16,start+.006);
-    gain.gain.exponentialRampToValueAtTime(.001,start+length);
-    oscillator.connect(gain);gain.connect(chessAudio.destination);oscillator.start(start);oscillator.stop(start+length+.01);
-  });
+  const soft=document.getElementById('soundSet').value==='felt';
+  const hits={move:[[0,1]],capture:[[0,.55],[.055,1.3]],check:[[0,1],[.12,.66]],mate:[[0,1.3],[.13,.77],[.31,.53]],draw:[[0,.8],[.17,.8]],finish:[[0,1],[.14,.6]]};
+  for(const [delay,weight] of hits[kind]||hits.move){
+    const rate=chessAudio.sampleRate,buffer=chessAudio.createBuffer(1,Math.ceil(rate*.15),rate);
+    const samples=buffer.getChannelData(0),pitch=(soft?310:500)*(1+Math.random()*.09)/Math.sqrt(weight);
+    let woodNoise=0;
+    for(let i=0;i<samples.length;i++){
+      const t=i/rate,phase=t*2*Math.PI*pitch;
+      woodNoise=.52*woodNoise+.48*(Math.random()*2-1);
+      const body=Math.sin(phase)*.34*Math.exp(-t*(soft?115:88))+Math.sin(phase*2.71)*.14*Math.exp(-t*142);
+      const contact=woodNoise*Math.exp(-t*(soft?440:295))*(soft?.35:.85);
+      samples[i]=Math.min(1,t*rate/7)*(body+contact)*weight*(soft?.55:.83);
+    }
+    const source=chessAudio.createBufferSource();source.buffer=buffer;source.connect(chessAudio.destination);source.start(chessAudio.currentTime+delay);
+  }
 }
 function moveCue(san){
   if(san&&!san.includes('#'))chessCue(san.includes('+')?'check':san.includes('x')?'capture':'move');
