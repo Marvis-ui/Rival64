@@ -1,3 +1,4 @@
+import {googleClient,googleStart,googleLogin} from '../lib/google.mjs';
 import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
 import {user,auth,profile,remember,logout} from '../lib/accounts.mjs';
 import {clubs} from '../lib/clubs.mjs';
@@ -11,7 +12,9 @@ export default wrapper(async(req,res,b)=>{
  if(['register','login'].includes(action))return auth(action,b,res);
  if(action==='logout')return logout(req,res);
  const name=await user(req);
- if(action==='profile')return profile(name);
+ if(action==='google-start')return googleStart(req,res);
+ if(action==='google-login')return googleLogin(req,res,b,name);
+ if(action==='profile')return {...await profile(name),googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
  if(action==='report'){
   if(!name||!gameId(b.id)||!['Fair play','Abuse','Game issue'].includes(b.reason))fail('Sign in and select a reason.');

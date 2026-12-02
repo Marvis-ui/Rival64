@@ -20,13 +20,30 @@ function replayData(pgn){
  const hist=c.history(),fen=c.header().FEN||new Chess().fen();return {pgn,moves:hist,fen};
 }
 function gamePgn(g){const c=new Chess(g.startFen||undefined);for(const m of g.moves)c.move(m);return c.pgn();}
+async function googleButton(parent,account,done){
+ if(!account.googleClientId)return;
+ if(account.googleLinked){elem('p','Google account linked',parent);return;}
+ const holder=elem('div',null,parent);
+ try {
+   const {nonce}=await call('google-start');
+   if(!window.google?.accounts?.id)await new Promise((resolve,reject)=>{
+     const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=resolve;script.onerror=reject;document.head.append(script);
+   });
+   google.accounts.id.initialize({client_id:account.googleClientId,nonce,callback:async response=>{
+     try {await call('google-login',{credential:response.credential});done();}catch(e){noticeHub(e.message);}
+   }});
+   if(account.name)elem('p','Link Google to this player account',holder);
+   google.accounts.id.renderButton(holder,{theme:'filled_black',size:'large',text:'continue_with'});
+ } catch {holder.textContent='Google sign-in could not load. Try again in your browser.';}
+}
 async function accountScreen(){
  show('Your account');const a=await profile();if(!a.name){const p=panel('Player sign-in'),name=input(p,'Username');name.autocomplete='username';name.maxLength=24;
  const code=input(p,'Sign-in key');code.type='password';code.autocomplete='current-password';
  const back=query.get('back');const done=()=>{location.href=back?.startsWith('?')&&back.length<300?'/'+back:'/?tab=profile';};
+ googleButton(p,a,done);
  const row=actions(p);btn(row,'Sign in',async()=>{await call('login',{name:name.value,code:code.value});done();});
  btn(row,'Create account',async()=>{const r=await call('register',{name:name.value});p.replaceChildren();elem('h2','Save your sign-in key',p);elem('p','Keep this private. Use your username and this key to sign in on another device.',p);elem('strong',r.code,p,'privateCode');btn(p,'I saved my key',done);});return;}
- const p=panel(a.name);for(const [pool,score] of Object.entries(a.ratings))elem('div',pool[0].toUpperCase()+pool.slice(1)+' · '+score,p,'scoreline');btn(p,'Sign out',async()=>{await call('logout');location.reload();});
+ const p=panel(a.name);googleButton(p,a,()=>location.reload());for(const [pool,score] of Object.entries(a.ratings))elem('div',pool[0].toUpperCase()+pool.slice(1)+' · '+score,p,'scoreline');btn(p,'Sign out',async()=>{await call('logout');location.reload();});
  const history=panel('Game history');if(!a.games.length&&!a.imported.length)elem('p','Games you play while signed in and reviews you save appear here.',history);
  const items=elem('div',null,history,'rows');for(const id of a.games.slice(0,80)){const a=link(items,'Open game '+id.slice(0,6),'/?game='+id);fetch('/api/rooms/'+id).then(r=>r.json()).then(g=>{if(g.moves)a.textContent=(g.names?.w||'White')+' vs '+(g.names?.b||'Black')+' · '+(g.result||g.phase)+' · '+g.moves.length+' plies';}).catch(()=>{});}
  for(const id of a.imported)link(items,'Saved review · '+id.slice(0,6),'/?tab=review&archive='+id);
