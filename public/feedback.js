@@ -11,34 +11,34 @@ function unlockAudio(){
 }
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlockAudio,{passive:true});
 
-function chessCue(kind){
-  if(!soundToggle.checked)return;
-  const pack=document.getElementById('soundSet').value;
-  const volume=Number(document.getElementById('volume').value)/100;
-  if(!volume)return;
-  if(['piano','nes','futuristic'].includes(pack)){
-    const file={move:'Move',capture:'Capture',check:'Check',mate:'Victory',finish:'Victory',loss:'Defeat',draw:'Draw'}[kind]||'Move';
-    const sound=new Audio('/sound/'+pack+'/'+file+'.mp3');sound.volume=volume;sound.play().catch(()=>{});return;
-  }
-  const soft=document.getElementById('soundSet').value==='felt';
-  if(chessAudio?.state!=='running')return;
-  const hits={move:[[0,1]],capture:[[0,.55],[.055,1.3]],check:[[0,1],[.12,.66]],mate:[[0,1.3],[.13,.77],[.31,.53]],draw:[[0,.8],[.17,.8]],finish:[[0,1],[.14,.6]]};
-  for(const [delay,weight] of hits[kind]||hits.move){
-    const rate=chessAudio.sampleRate,buffer=chessAudio.createBuffer(1,Math.ceil(rate*.15),rate);
-    const samples=buffer.getChannelData(0),pitch=(soft?310:500)*(1+Math.random()*.09)/Math.sqrt(weight);
-    let woodNoise=0;
-    for(let i=0;i<samples.length;i++){
-      const t=i/rate,phase=t*2*Math.PI*pitch;
-      woodNoise=.52*woodNoise+.48*(Math.random()*2-1);
-      const body=Math.sin(phase)*.34*Math.exp(-t*(soft?115:88))+Math.sin(phase*2.71)*.14*Math.exp(-t*142);
-      const contact=woodNoise*Math.exp(-t*(soft?440:295))*(soft?.35:.85);
-      samples[i]=volume*Math.min(1,t*rate/7)*(body+contact)*weight*(soft?.55:.83);
-    }
-    const source=chessAudio.createBufferSource();source.buffer=buffer;source.connect(chessAudio.destination);source.start(chessAudio.currentTime+delay);
-  }
+const samples=new Map();
+let cueNumber=0,activeSound=null;
+function sample(url){
+ if(!samples.has(url)){
+  samples.set(url,fetch(url).then(r=>{if(!r.ok)throw Error('Missing sound');return r.arrayBuffer();}).then(bytes=>chessAudio.decodeAudioData(bytes)).catch(e=>{samples.delete(url);throw e;}));
+ }
+ return samples.get(url);
+}
+async function chessCue(kind){
+ const ticket=++cueNumber,pack=document.getElementById('soundSet').value;
+ const volume=Number(document.getElementById('volume').value)/100;
+ if(!soundToggle.checked||!volume)return;
+ const url='/audio/'+pack+'/'+kind+'.wav';
+ unlockAudio();
+ if(!chessAudio){const clip=new Audio(url);clip.volume=volume;clip.play().catch(()=>{});return;}
+ try{
+  const audio=await sample(url);
+  if(ticket!==cueNumber||chessAudio.state!=='running'||!soundToggle.checked)return;
+  if(activeSound)activeSound.stop();
+  const voice=chessAudio.createBufferSource(),gain=chessAudio.createGain();
+  voice.buffer=audio;gain.gain.value=volume;voice.connect(gain);gain.connect(chessAudio.destination);
+  activeSound=voice;voice.onended=()=>{if(activeSound===voice)activeSound=null;};voice.start();
+ }catch{}
 }
 function moveCue(san){
-  if(san&&!san.includes('#'))chessCue(san.includes('+')?'check':san.includes('x')?'capture':'move');
+ if(!san||san.includes('#'))return;
+ const event=san.includes('+')?'check':san.includes('=')?'promotion':san.startsWith('O-O')?'castle':san.includes('x')?'capture':'move';
+ chessCue(event);
 }
 function resultInfo(position,serverResult,color){
   let reason=serverResult||'Draw';
@@ -59,7 +59,7 @@ function showGameResult(position,result,color,stamp,audible){
   if(stamp!==announcedResult){
     announcedResult=stamp;
     $('resultTitle').textContent=summary.title;$('resultDetail').textContent=summary.detail;$('resultScore').textContent=summary.score;
-    $('playAgain').hidden=online()&&!game.color;$('playAgain').textContent=online()?'Rematch options':'New game';
+    $('playAgain').hidden=online()&&!game.color;$('playAgain').textContent=online()&&game.offer?'Accept rematch':'Rematch';$('playAgain').disabled=!!game?.offer&&game.offer===game.color;$('resultReview').disabled=!position.history().length;
     if(!$('gameResult').open)$('gameResult').showModal();
     if(audible)chessCue(summary.title==='You lost'?'loss':summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
   }
@@ -68,6 +68,9 @@ function showGameResult(position,result,color,stamp,audible){
 document.getElementById('seeBoard').onclick=()=>document.getElementById('gameResult').close();
 document.getElementById('playAgain').onclick=()=>{
   $('gameResult').close();
-  if(online()){$('rematch').focus();return;}
-  $('restart').click();
+  if(online()){$('rematch').click();return;}
+  const fen=local.header().FEN;enter(playMode,{fen,level:$('difficulty').value,rotated:!rotated});saveLocal();
 };
+
+document.getElementById('resultReview').onclick=()=>{if(!online()){rememberFinishedLocal();}location.assign(online()?'/?tab=review&gameId='+id:'/?tab=review&localId='+localKey);};
+document.getElementById('newMatch').onclick=()=>location.assign('/');

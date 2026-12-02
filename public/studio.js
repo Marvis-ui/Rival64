@@ -6,11 +6,12 @@ const palettes={
  rose:['Rose','#f8e1e6','#b48292'],ice:['Glacier','#e1eff5','#8daec5'],olive:['Olive','#e9e5bc','#939263']
 };
 const sets={papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
-const defaults={boardPalette:'sage',pieceSet:'papercut',soundSet:'piano',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
+const defaults={boardPalette:'sage',pieceSet:'papercut',soundSet:'walnut',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
 let saved={...defaults};
 try{Object.assign(saved,JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}'));if(!('gameSound' in JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}')))saved.gameSound=localStorage.getItem('r64-sound')!=='off';}catch{}
 if(!saved.studioVersion&&saved.soundSet==='wood')saved.soundSet='piano';
-saved.studioVersion=1;
+if(!['walnut','stone','glass'].includes(saved.soundSet))saved.soundSet='walnut';
+saved.studioVersion=2;
 let draft={...saved},preview,chosen,turned=false;
 const switches=['showLast','showCoords','showTargets','animatePieces','gameSound'];
 function button(parent,label,fn){
@@ -20,10 +21,10 @@ function applyStudio(){
  const root=document.documentElement;
  const colors=palettes[draft.boardPalette]||['Custom',draft.lightTile||'#ece3cf',draft.darkTile||'#768d83'];
  root.style.setProperty('--tile',colors[1]);root.style.setProperty('--deep',colors[2]);root.style.setProperty('--pieceSize',draft.pieceScale);
- root.dataset.pieces=draft.pieceSet;
+ root.dataset.pieces=draft.pieceSet;root.dataset.texture=draft.texture;root.style.setProperty('--markColor',draft.highlight);root.dataset.speed=draft.speed;
  for(const [key,cls] of [['showCoords','prefsOffCoords'],['showLast','prefsOffLast'],['showTargets','hideTargets'],['animatePieces','staticPieces']])root.classList.toggle(cls,!draft[key]);
  for(const k of switches)$(k).checked=!!draft[k];
- for(const k of ['soundSet','volume','pieceScale'])$(k).value=draft[k];
+ for(const k of ['soundSet','volume','pieceScale','highlight','texture','speed'])$(k).value=draft[k];
  $('lightTile').value=colors[1];$('darkTile').value=colors[2];$('volLabel').textContent=draft.volume+'%';
  for(const b of document.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',String(draft[b.dataset.choice]===b.dataset.value));
  for(const b of $('cueGrid').children)b.disabled=!draft.gameSound;
@@ -42,9 +43,9 @@ for(const name of ['Boards','Pieces','Sound','Display']){
  for(const tab of $('studioTabs').children)tab.setAttribute('aria-pressed',String(tab===b));});
  b.setAttribute('aria-pressed',String(name==='Boards'));
 }
-for(const [key,label] of Object.entries({move:'Move',capture:'Capture',check:'Check',mate:'Checkmate',loss:'Loss',draw:'Draw'}))button($('cueGrid'),'▷ '+label,()=>{unlockAudio();chessCue(key);});
+for(const [key,label] of Object.entries({move:'Move',capture:'Capture',castle:'Castle',check:'Check',promotion:'Promotion',low:'Low time',mate:'Checkmate',loss:'Loss',draw:'Draw',finish:'Game end'}))button($('cueGrid'),'▷ '+label,()=>{unlockAudio();chessCue(key);});
 for(const k of switches)$(k).onchange=()=>update(k,$(k).checked);
-for(const k of ['soundSet','pieceScale'])$(k).onchange=()=>update(k,$(k).value);
+for(const k of ['soundSet','pieceScale','texture','speed','highlight'])$(k).onchange=()=>update(k,$(k).value);
 $('volume').oninput=()=>update('volume',Number($('volume').value));
 for(const k of ['lightTile','darkTile'])$(k).oninput=()=>{draft.lightTile=$('lightTile').value;draft.darkTile=$('darkTile').value;update('boardPalette','custom');};
 function resetPosition(){preview=new Chess();for(const m of ['e4','e5','Nf3','Nc6','Bc4','Nf6'])preview.move(m);chosen=null;renderPreview();}
@@ -57,9 +58,10 @@ function renderPreview(){
    const move=legal.find(m=>m.to===sq);
    if(move){const played=preview.move({...move,promotion:'q'});chosen=null;moveCue(played.san);if(played.san.includes('#'))chessCue('mate');}
    else chosen=chosen!==sq&&p?.color===preview.turn()?sq:null;
-   renderPreview();
+   renderPreview();if(move)glide(move,panel);
   });
-  b.className=['sq',(row+col)%2?'deep':'',sq===chosen?'selected':'',legal.some(m=>m.to===sq)?'target':'',p?'occupied':'',[last?.from,last?.to].includes(sq)?'last':''].join(' ');
+  b.dataset.square=sq;
+  b.className=['sq',(row+col)%2?'deep':'',sq===chosen?'selected':'',p?.type==='k'&&p.color===preview.turn()&&preview.in_check()?'checkedKing':'',legal.some(m=>m.to===sq)?'target':'',p?'occupied':'',[last?.from,last?.to].includes(sq)?'last':''].join(' ');
   b.setAttribute('aria-label',sq+(p?' '+(p.color==='w'?'white ':'black ')+labels[p.type]:' empty'));
   if(p)b.append(pieceArt(p.type,p.color));
   for(const [yes,cls,text] of [[row===7,'file',file],[col===0,'rank',rank]])if(yes){const tag=document.createElement('small');tag.className=cls;tag.textContent=text;b.append(tag);}

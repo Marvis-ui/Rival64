@@ -46,8 +46,8 @@ export default wrapper(async(req,res,b)=>{
   const match=/^\/(?:analysis\/)?game\/(live|daily)\/(\d{1,15})(?:\/|$)/.exec(u.pathname);
   if(!['www.chess.com','chess.com'].includes(u.hostname)||!match)fail('Use the share link from a finished Chess.com game.');
   const headers={'User-Agent':'Rival64 chess app (https://rival64.vercel.app/)'};
-  const page=await fetch('https://www.chess.com/game/'+match[1]+'/'+match[2],{headers,signal:AbortSignal.timeout(6000)});
-  const html=page.ok?await page.text():'';
+  let html='';
+  if(!b.month||!b.player){try{const page=await fetch('https://www.chess.com/game/'+match[1]+'/'+match[2],{headers,signal:AbortSignal.timeout(6000)});if(page.ok)html=await page.text();}catch{return {details:true};}}
   const date=b.month||html.match(/(?:datePublished|endDate|startDate)["' :]+(20\d\d-\d\d)/i)?.[1];
   const player=b.player||html.match(/\/member\/([a-z0-9_-]+)/i)?.[1];
   if(!/^[-\w]{2,40}$/.test(player||'')||!/^20\d\d-(0[1-9]|1[0-2])$/.test(date||''))return {details:true};

@@ -37,7 +37,7 @@ async function googleButton(parent,account,done){
  } catch {holder.textContent='Google sign-in could not load. Try again in your browser.';}
 }
 async function accountScreen(){
- show('Your account');const a=await profile();if(!a.name){const p=panel('Player sign-in'),name=input(p,'Username');name.autocomplete='username';name.maxLength=24;
+ show('Your account');const deviceGames=readLocalArchive();if(deviceGames.length){const localPanel=panel('Finished on this device');for(const g of deviceGames){const row=elem('div',null,localPanel,'scoreline');link(row,g.title+' · '+new Date(g.at).toLocaleDateString()+' · '+g.result,'/?tab=review&localId='+encodeURIComponent(g.id));}}const a=await profile();if(!a.name){const p=panel('Player sign-in'),name=input(p,'Username');name.autocomplete='username';name.maxLength=24;
  const code=input(p,'Sign-in key');code.type='password';code.autocomplete='current-password';
  const back=query.get('back');const done=()=>{location.href=back?.startsWith('?')&&back.length<300?'/'+back:'/?tab=profile';};
  googleButton(p,a,done);
@@ -73,7 +73,7 @@ function engine(){
  return {evaluate(fen){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go depth 8');});},end:()=>worker.terminate()};
 }
 async function reviewScreen(){
- show('Game review');if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
+ show('Game review');if(query.has('localId')){const g=readLocalArchive().find(g=>g.id===query.get('localId'));if(!g)bad('Game unavailable on this device.');return reviewGame(g.pgn);}if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
  if(query.get('archive')){const r=await call('archived',{id:query.get('archive')});return reviewGame(r.pgn);}
  if(query.get('gameId')){const r=await fetch('/api/rooms/'+encodeURIComponent(query.get('gameId')));const g=await r.json();if(g.phase!=='finished')bad('Review opens after the game finishes.');return reviewGame(gamePgn(g));}
  const duel=query.get('duel')==='1';const p=panel(duel?'Set up a position duel':'Import a finished game');if(duel){elem('p','Choose a move from a finished game, then challenge a friend to play that position. The rematch swaps colors.',p);btn(p,'Use a sample game',()=>reviewGame('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d6 9. h3 Nb8 10. d4 Nbd7',18));}const source=input(p,'Chess.com share link or PGN','textarea');
@@ -155,8 +155,8 @@ async function community(){
  }await refreshEvent();
 }
 const selectedTab=query.get('tab');
-if(!selectedTab&&id){
- const report=btn($('room'),'Report a game issue',async()=>{if(!game?.color)bad('Join a game first.');const reason=prompt('Reason: Fair play, Abuse, or Game issue','Game issue');if(!reason)return;try{await call('report',{id,reason});note('Your report was recorded.');}catch(e){note(e.message);}});report.style.fontSize='.85rem';
+if(!selectedTab){
+ const report=btn($('room'),'Report a game issue',async()=>{if(!game?.color)bad('Join a game first.');const reason=prompt('Reason: Fair play, Abuse, or Game issue','Game issue');if(!reason)return;try{await call('report',{id,reason});note('Your report was recorded.');}catch(e){note(e.message);}});report.style.fontSize='.85rem';report.hidden=true;setInterval(()=>{report.hidden=!(game?.color&&game.names?.[game.color]);},500);
 }
 if(selectedTab){
  const screens={profile:accountScreen,review:reviewScreen,puzzles:()=>puzzleScreen(query.get("survival")==="1"),clubs:community};
@@ -165,9 +165,4 @@ if(selectedTab){
 $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';});
 document.querySelector('.brand').addEventListener('click',()=>{if(selectedTab)location.href='/';});
 $('fullReview').onclick=()=>{location.href='/?tab=review&gameId='+id;};
-if(!selectedTab&&id){
- const update=()=>{$('fullReview').hidden=!(game?.phase==='finished'&&game.moves.length);
- if(game?.expected&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';
- if(game?.names){const c=game.color==='b'?'b':'w',o=c==='w'?'b':'w';if(game.names[c])$('bottomName').textContent=game.names[c]+(game.color?' · You':'');if(game.names[o])$('topName').textContent=game.names[o];}};
- setInterval(update,500);
-}
+if(!selectedTab)setInterval(()=>{if(game?.expected&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';},500);
