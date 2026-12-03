@@ -28,3 +28,5 @@ html[data-texture=grain] .sq{background-image:repeating-linear-gradient(3deg,tra
 
 
 .reviewBoard .miniBoard{position:relative}.moveArrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:#ffaf30;opacity:.8;z-index:3;filter:drop-shadow(0 1px 1px #30200a)}
+
+#highlights .gradeTiles{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}#highlights .gradeTiles:empty{display:none}.gradeTiles button{padding:12px 4px;background:#161b1c;border:1px solid #363e40;border-radius:9px}.gradeTiles button:hover{border-color:currentColor}.gradeTiles small{font-size:13px}

@@ -84,7 +84,7 @@ async function reviewScreen(){
  const saved=savedGame();if(saved?.moves?.length){btn(p,'Review last local game',()=>reviewGame(gamePgn({moves:saved.moves,startFen:saved.fen})));}link(p,' My saved games','/?tab=profile');
 }
 async function reviewGame(pgn,initial=0,variation=null){
- const data=replayData(pgn);show(sessionReview?'Review together':'Game review');const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Moves',wrap),c=new Chess(data.fen);let ply=initial,showBoard,syncStamp=0,marks=[];
+ const data=replayData(pgn);const requested=Number(query.get('ply'));if(!sessionReview&&Number.isInteger(requested)&&requested>0&&requested<=data.moves.length)initial=requested;show(sessionReview?'Review together':'Game review');const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Moves',wrap),c=new Chess(data.fen);let ply=initial,showBoard,syncStamp=0,marks=[];
  const readPly=()=>{c.load(data.fen);for(const san of data.moves.slice(0,ply))c.move(san);};readPly();if(variation)c.load(variation);
  const label=elem('p','',left), place=elem('div',null,left),row=actions(left),line=elem('p','',left);
  let paintReport=()=>{};function paint(){showBoard();paintReport();reviewArrow(place,c.history({verbose:true}).at(-1));list.selectedIndex=ply;for(const sq of marks)place.querySelector('[aria-label^='+sq+']')?.classList.add('reviewMark');label.textContent='Move '+Math.ceil(ply/2)+' · '+(data.moves[ply-1]||'Starting position');}

@@ -70,19 +70,28 @@ document.getElementById('startBot').onclick=startBotGame;
 setInterval(tickBot,125);
 
 const openings=['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6','e4 e5 Nf3 Nc6 Bc4 Nf6','e4 e5 Nf3 Nc6 d4 exd4','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6','e4 e6 d4 d5','e4 c6 d4 d5','e4 d5 exd5 Qxd5','d4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6','d4 d5 Nf3 Nf6 Bf4','d4 Nf6 c4 g6 Nc3 Bg7','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3','Nf3 d5 d4'];
-const grades={Brilliant:['!!','#42d4bf'],Best:['★','#9ad76a'],Excellent:['✓','#ade59c'],Good:['+','#a5ca9d'],Book:['▤','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
+const grades={Brilliant:['!!','#42d4bf'],Great:['!','#68bcff'],Miss:['×','#ff926e'],Best:['★','#9ad76a'],Excellent:['✓','#ade59c'],Good:['+','#a5ca9d'],Book:['▤','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
 const points={p:1,n:3,b:3,r:5,q:9,k:0};
-function gradeMove(board,move,best,loss,book,score){
+// Smooth out large engine swings when the outcome is already decisive.
+function expectedScore(cp){return 1/(1+Math.exp(-cp/250));}
+function gradeMove(board,move,best,loss,book,score,previous){
  if(book)return 'Book';
- if(move.san===best){
+ const opportunity=previous&&previous.loss>=.1;
+ if(move.san===best||loss<.02){
   const offered=board.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&points[reply.captured]-(points[move.captured]||0)>=3);
-  return offered&&score>=-30?'Brilliant':'Best';
+  if(offered&&score>=-30&&score<500)return 'Brilliant';
+  if(opportunity){
+   const prior=previous.side==='w'?-previous.before:previous.before;
+   if((prior<=-160&&score>=-40)||(prior<110&&score>=180))return 'Great';
+  }
+  return move.san===best?'Best':'Excellent';
  }
- return loss<20?'Excellent':loss<55?'Good':loss<100?'Inaccuracy':loss<220?'Mistake':'Blunder';
+ if(opportunity&&loss>=.1&&expectedScore(score)+loss>=.7&&score<100)return 'Miss';
+ return loss<.05?'Good':loss<.1?'Inaccuracy':loss<.2?'Mistake':'Blunder';
 }
 function evalText(value){return Math.abs(value)>=9900?(value>0?'White mates':'Black mates'):(value>0?'+':'')+(value/100).toFixed(2);}
 async function analyzeLine(data,progress){
- const key='r64-analysis-2:'+JSON.stringify(data);
+ const key='r64-analysis-3:'+JSON.stringify(data);
  try{const cached=JSON.parse(sessionStorage.getItem(key));if(cached?.length===data.moves.length){cached.forEach(progress);return cached;}}catch{}
  const board=new Chess(data.fen),worker=engine(),rows=[];
  try{
@@ -90,10 +99,10 @@ async function analyzeLine(data,progress){
   for(let i=0;i<data.moves.length;i++){
    const fen=board.fen(),side=board.turn(),best=uci(new Chess(fen),before.best),move=board.move(data.moves[i]);
    const after=board.game_over()?{score:board.in_checkmate()?-10000:0}:await worker.evaluate(board.fen());
-   const loss=move.san===best?.san?0:Math.max(0,before.score+after.score);
+   const loss=move.san===best?.san?0:Math.max(0,expectedScore(before.score)-expectedScore(-after.score));
    const prefix=data.moves.slice(0,i+1).join(' ');
    const book=data.fen===new Chess().fen()&&openings.some(line=>(line+' ').startsWith(prefix+' '));
-   const grade=gradeMove(board,move,best?.san,loss,book,-after.score);
+   const grade=gradeMove(board,move,best?.san,loss,book,-after.score,rows.at(-1));
    const sign=side==='w'?1:-1;
    const row={i,side,fen,move,best,grade,loss,before:sign*before.score,after:-sign*after.score,reply:after.best?uci(new Chess(board.fen()),after.best)?.san:null};
    rows.push(row);progress(row);before=after;
@@ -106,18 +115,55 @@ async function summarizePosition(position,color,stamp){
  const box=$('highlights');box.replaceChildren();
  const moves=position.history();if(!moves.length)return;
  const caption=elem('p','Finding your strongest moves…',box,'summaryNote'),tiles=elem('div',null,box,'gradeTiles');
- const counts={Brilliant:0,Best:0,Excellent:0};
+ const relevant=[];
  try{
-  const rows=await analyzeLine({fen:position.header().FEN||new Chess().fen(),moves},row=>{
+  await analyzeLine({fen:position.header().FEN||new Chess().fen(),moves},row=>{
    if(stamp!==announcedResult)return;
-   if((!color||row.side===color)&&Object.hasOwn(counts,row.grade))counts[row.grade]++;
-   tiles.replaceChildren();
-   for(const [name,count] of Object.entries(counts)){const tile=elem('div',null,tiles);tile.style.color=grades[name][1];elem('strong',grades[name][0]+' '+count,tile);elem('small',name,tile);}
+   if(!color||row.side===color)relevant.push(row);
    caption.textContent='Reviewing move '+(row.i+1)+' of '+moves.length;
   });
-  const swing=rows.reduce((a,b)=>a.loss>b.loss?a:b);
-  caption.textContent=swing.loss>=55?'Take another look at '+swing.move.san+'. Stockfish preferred '+swing.best.san+'.':'Step through the game to compare each move with Stockfish.';
+  if(stamp!==announcedResult)return;
+  const highlights=selectHighlights(relevant);
+  for(const {grade,count,example} of highlights){
+   const tile=elem('button',null,tiles);
+   tile.style.color=grades[grade][1];
+   elem('strong',grades[grade][0]+' '+count,tile);
+   elem('small',grade,tile);
+   tile.title='Review '+example.move.san;
+   tile.setAttribute('aria-label',count+' '+grade+' · Review '+example.move.san);
+   tile.onclick=()=>{
+    if(!online())rememberFinishedLocal();
+    const params=new URLSearchParams({tab:'review',ply:String(example.i+1)});
+    params.set(online()?'gameId':'localId',online()?id:localKey);
+    location.assign('/?'+params);
+   };
+  }
+  const swing=relevant.reduce((top,row)=>!top||row.loss>top.loss?row:top,null);
+  if(!swing){caption.textContent='Open Game Review to replay the position.';return;}
+  const star=highlights[0].example;
+  caption.textContent=swing.loss>=.05&&swing.best?'Take another look at '+swing.move.san+'. Stockfish preferred '+swing.best.san+'.':star.move.san+' earned '+star.grade+'. Select a highlight to see the position.';
  }catch{caption.textContent='Open Game Review to retry analysis.';}
+}
+function selectHighlights(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const group=groups.get(row.grade)||{grade:row.grade,count:0,example:row};
+  group.count++;
+  if(row.loss>=group.example.loss)group.example=row;
+  groups.set(row.grade,group);
+ }
+ const values=[...groups.values()];
+ const picked=[];
+ function pick(group){if(group&&!picked.includes(group)&&picked.length<3)picked.push(group);}
+ pick(groups.get('Brilliant'));
+ pick(groups.get('Great'));
+ const strongest=['Best','Excellent','Good'].find(name=>groups.has(name));
+ pick(groups.get(strongest));
+ const swing=values.filter(g=>g.example.loss>=.05).sort((a,b)=>b.example.loss-a.example.loss)[0];
+ if(swing&&picked.length===3)picked.pop();
+ pick(swing);
+ for(const group of values.sort((a,b)=>b.count-a.count))pick(group);
+ return picked;
 }
 function mountReview(right,place,data,go,position,variation){
  const report=elem('section',null,null,'coachReport');right.prepend(report);
@@ -134,7 +180,7 @@ function mountReview(right,place,data,go,position,variation){
  const bar=elem('div',null,place,'evalRail'),fill=elem('div',null,bar);
  place.classList.add('reviewBoard');
  const foot=elem('details',null,report);elem('summary','How Rival64 grades moves',foot);
- elem('p','Stockfish depth 8. Scores favor White when positive. Book marks a known opening line. Brilliant marks an engine first choice that offers at least three points of material while keeping a playable position. Other grades use the estimated evaluation loss. Mate scores take priority over material.',foot);
+ elem('p','Stockfish depth 8. Scores favor White when positive. Book marks a line in our opening list. Brilliant recognizes a strong material offer. Great rewards a critical recovery or conversion. Miss flags a lost winning chance after an opponent’s error. Rival64 estimates the impact of other moves from the evaluation swing without adjusting for player rating.',foot);
  function paint(){
   const ply=position(),row=rows[ply-1];
   buttons.forEach((b,i)=>b.classList.toggle('currentPly',i===ply-1));
