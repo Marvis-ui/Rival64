@@ -6,32 +6,66 @@ function rememberFinishedLocal(){
  games.unshift({id:localKey,pgn:local.pgn(),result,at:Date.now(),title:playMode==='bot'?'Bot match':'Pass and play'});
  localStorage.setItem('r64-finished',JSON.stringify(games));
 }
+function playerSide(){
+ return game?game.color:playMode==='bot'?(local.header().FEN?.split(' ')[1]||'w'):local.turn();
+}
+function canQueue(){
+ if(!$('premoves').checked||review!==null)return false;
+ return game?game.phase==='playing'&&!!game.color&&game.color!==game.turn:
+  playMode==='bot'&&botStarted&&!finishedLocal()&&playerSide()!==local.turn();
+}
+function cancelQueuedMove(){pendingMove=null;selected=null;draw();}
 async function queuePremove(square){
  const piece=displayed.get(square);
- if(piece?.color===game.color){selected=selected===square?null:square;pendingMove=null;draw();return;}
+ if(piece?.color===playerSide()){selected=selected===square?null:square;pendingMove=null;draw();return;}
  if(!selected)return;
- const from=selected,room=game.id,ply=game.moves.length;selected=null;
- const pawn=displayed.get(from)?.type==='p',promotes=pawn&&/[18]$/.test(square);
+ const from=selected,position=displayed.fen();selected=null;
+ const promotes=displayed.get(from)?.type==='p'&&/[18]$/.test(square);
  const promotion=promotes?await promote():'q';
- if(!promotion||room!==game?.id||ply!==game.moves.length||game.phase!=='playing')return;
+ if(!promotion||!canQueue()||position!==displayed.fen())return;
  pendingMove={from,to:square,promotion};draw();
 }
 async function runPremove(){
- if(!pendingMove||changing||!game||game.turn!==game.color)return;
- const move=pendingMove;pendingMove=null;
- if(!displayed.moves({square:move.from,verbose:true}).some(m=>m.to===move.to&&(!m.promotion||m.promotion===move.promotion))){draw();note('Premove cancelled: the position changed.');return;}
- await action('move',{...move,ply:game.moves.length});
+ if(!pendingMove||changing||!$('premoves').checked||displayed.turn()!==playerSide())return;
+ const move=pendingMove;pendingMove=null;selected=null;
+ if(!displayed.moves({square:move.from,verbose:true}).some(m=>m.to===move.to&&(!m.promotion||m.promotion===move.promotion))){draw();note('Premove cancelled. The position changed.');return;}
+ if(game)await action('move',{...move,ply:game.moves.length});
+ else if(!finishedLocal()){const played=playLocalMove(move);draw();glide(played);scheduleBot();}
 }
+let announcedMatch='';
+function showTurn(){
+ const banner=$('turnBanner');
+ const active=game?game.phase==='playing':(playMode==='pass'||playMode==='bot'&&botStarted)&&!finishedLocal();
+ banner.hidden=!active;
+ if(!active){banner.replaceChildren();return;}
+ const turn=game?.turn||local.turn(),side=turn==='w'?'White':'Black',mine=playerSide();
+ const stamp=game?.id||localKey;
+ const first=stamp!==announcedMatch;
+ const moves=game?.moves.length??local.history().length;
+ banner.textContent=(!moves?'Game started':'Live')+' · '+side+' to move'+(mine===turn&&playMode!=='pass'?' · Your turn':'')+(displayed.in_check()?' · Check':'');
+ banner.dataset.turn=turn;
+ if(first){
+  announcedMatch=stamp;
+  if(!moves){document.querySelector('.startFlash')?.remove();const flash=document.createElement('div');flash.className='startFlash';flash.setAttribute('aria-hidden','true');flash.textContent='Game started';document.body.append(flash);setTimeout(()=>flash.remove(),1400);}
+  if(!moves&&$('startSound').checked)chessCue('finish');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)banner.animate([{backgroundColor:'#ffbd94',color:'#181818'},{backgroundColor:'#254338',color:'#e5fff3'}],{duration:1100});
+  requestAnimationFrame(()=>{if(banner.getBoundingClientRect().top<0)$('match').scrollIntoView({block:'start'});});
+ }
+ if(pendingMove){
+  const cancel=document.createElement('button');cancel.textContent='Queued '+pendingMove.from+' → '+pendingMove.to+' · Cancel';cancel.onclick=cancelQueuedMove;banner.append(cancel);
+ }
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pendingMove)cancelQueuedMove();});
 addEventListener('DOMContentLoaded',()=>{
  $('customClock').onchange=()=>{$('customFields').hidden=!$('customClock').checked;};
  $('matchSettings').onclick=()=>$('preferences').click();
  $('clearPending').onclick=()=>{pendingMove=null;selected=null;draw();};
- const board=$('board');let drag=null,suppress=false;
+ const board=$('board');board.addEventListener('contextmenu',e=>{if(pendingMove){e.preventDefault();cancelQueuedMove();}});let drag=null,suppress=false;
  function reset(){drag?.ghost?.remove();drag=null;}
  board.addEventListener('pointerdown',e=>{
    const cell=e.target.closest('[data-square]');if(!cell||e.button!==0||review!==null)return;
    const square=cell.dataset.square,piece=displayed.get(square);
-   if(!piece||piece.color!==(game?game.color:local.turn())||game&&game.phase!=='playing')return;
+   if(!piece||piece.color!==playerSide()||piece.color!==displayed.turn()&&!canQueue()||game&&game.phase!=='playing')return;
    reset();suppress=false;drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,square,cell};
  });
  board.addEventListener('pointermove',e=>{

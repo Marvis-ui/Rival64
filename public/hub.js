@@ -107,6 +107,33 @@ async function reviewGame(pgn,initial=0,variation=null){
  function startSync(){clearInterval(syncTimer);syncTimer=setInterval(async()=>{try{const r=await call('review-get',{id:sessionReview});if(r.last>syncStamp){syncStamp=r.last;ply=r.ply;marks=r.marks||[];c.load(r.fen);paint();}}catch{}},2200);}
  if(sessionReview)startSync();paint();
 }
+function puzzleGuide(parent,chess){
+ const side=chess.turn()==='w'?'White':'Black';
+ const banner=elem('div',null,parent,'puzzleTurn');
+ banner.dataset.turn=chess.turn();
+ const heading=elem('strong',side+' to move',banner);
+ const instruction=elem('span','You play '+side+'. Complete the puzzle.',banner);
+ const verdict=elem('div','',parent,'puzzleVerdict');verdict.setAttribute('role','status');
+ let attempt=0,worker;
+ return (move,correct,done,failed=false)=>{
+  const token=++attempt,fen=chess.fen();
+  heading.textContent=failed?'Run finished':done?'Puzzle solved':side+' to move';
+  instruction.textContent=failed?'No lives left.':done?'You completed the line as '+side+'.':correct?'Continue the combination as '+side+'.':'Try another move as '+side+'.';
+  verdict.textContent=move.san+' · '+(correct?'Correct':'Outside the puzzle line')+' · Analyzing…';
+  worker?.end();const current=worker=engine();
+  (async()=>{
+   const before=await current.evaluate(fen),board=new Chess(fen),best=uci(new Chess(fen),before.best);
+   board.move(move);
+   const score=board.game_over()?(board.in_checkmate()?10000:0):-(await current.evaluate(board.fen())).score;
+   if(token!==attempt||!verdict.isConnected)return;
+   const loss=move.san===best?.san?0:Math.max(0,expectedScore(before.score)-expectedScore(score));
+   let grade=gradeMove(board,move,best?.san,loss,false,score,null);
+   if(grade==='Best'&&board.in_checkmate()&&new Chess(fen).moves().filter(s=>s.endsWith('#')).length===1)grade='Great';
+   verdict.style.color=grades[grade][1];
+   verdict.textContent=grades[grade][0]+' '+move.san+' · '+grade+' · '+(correct?'Correct':'Outside the puzzle line');
+  })().catch(()=>{if(token===attempt)verdict.textContent=move.san+' · '+(correct?'Correct':'Try again')+' · Analysis unavailable';}).finally(()=>current.end());
+ };
+}
 async function puzzleScreen(survival=false){
  show(survival?'Survival Run':'Puzzles');puzzleList??=await (await fetch('/puzzles.json')).json();let run=0,lives=3;const todayFirst=query.get('daily')==='1';
  const day=Math.floor(Date.now()/86400000), seen=new Set();
@@ -114,13 +141,13 @@ async function puzzleScreen(survival=false){
   hub.replaceChildren();const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(survival?'Daily survival':'Tactics',wrap);
   const index=todayFirst&&seen.size===0&&!survival?day%puzzleList.length:survival?(day*37+run*71)%puzzleList.length:Math.floor(Math.random()*puzzleList.length);if(!survival&&seen.has(index)&&seen.size<puzzleList.length)return puzzle();seen.add(index);
   const [id,fen,moves,rating]=puzzleList[index],sequence=moves.split(' '),c=new Chess(fen);uci(c,sequence[0]);let i=1,over=false;
-  const info=elem('p',(c.turn()==='w'?'White':'Black')+' to move · Puzzle '+rating,left),status=elem('p','Find the best move.',right),stats=elem('p','',right);
+  const gradeAttempt=puzzleGuide(left,c),info=elem('small','Puzzle rating '+rating,left),status=elem('p','Find the best move.',right),stats=elem('p','',right);
   const score=()=>stats.textContent=survival?'Solved '+run+' · Lives '+lives:'Puzzle '+id;score();
-  mini(left,c,async m=>{if(over)return;const u=m.from+m.to+(m.promotion||'');if(u!==sequence[i]&&!(m.san.endsWith('#')&&i===sequence.length-1)){status.textContent='Try a different move.';if(survival&&!--lives){over=true;status.textContent='Run finished. You solved '+run+'.';btn(right,'New run',()=>puzzleScreen(true));}score();return;}
-   c.move(m);i++;if(i<sequence.length){uci(c,sequence[i++]);}
+  mini(left,c,async m=>{if(over)return;const u=m.from+m.to+(m.promotion||'');if(u!==sequence[i]&&!(m.san.endsWith('#')&&i===sequence.length-1)){gradeAttempt(m,false,false,survival&&lives===1);status.textContent='Try a different move.';if(survival&&!--lives){over=true;status.textContent='Run finished. You solved '+run+'.';btn(right,'New run',()=>puzzleScreen(true));}score();return;}
+   gradeAttempt(m,true,i+2>=sequence.length);moveCue(m.san);c.move(m);i++;if(i<sequence.length){uci(c,sequence[i++]);}
    if(i>=sequence.length){over=true;run++;status.textContent='Solved.';btn(right,'Next puzzle',puzzle);}else status.textContent='Continue the combination.';score();
   },c.turn()==='b');
-  if(!survival){btn(right,'My game puzzles',async()=>{const a=await profile();if(!a.practice?.length)bad('Save a turning point after analyzing one of your games while signed in.');const p=a.practice[Math.floor(Math.random()*a.practice.length)],cc=new Chess(p.fen);hub.replaceChildren();const pane=panel('From your games');elem('p','Find the engine’s move.',pane);let solved=false;mini(pane,cc,m=>{if(solved)return;if(m.san!==p.san){noticeHub('Try another move.');return;}cc.move(m);solved=true;noticeHub('Solved.');},cc.turn()==='b');btn(pane,'Back to tactics',puzzle);});btn(right,'Skip puzzle',puzzle);btn(right,'Start Survival Run',()=>puzzleScreen(true));}else link(right,'Back to puzzles','/?tab=puzzles');
+  if(!survival){btn(right,'My game puzzles',async()=>{const a=await profile();if(!a.practice?.length)bad('Save a turning point after analyzing one of your games while signed in.');const p=a.practice[Math.floor(Math.random()*a.practice.length)],cc=new Chess(p.fen);hub.replaceChildren();const pane=panel('From your games');const gradePersonal=puzzleGuide(pane,cc);let solved=false;mini(pane,cc,m=>{if(solved)return;gradePersonal(m,m.san===p.san,m.san===p.san);if(m.san!==p.san){noticeHub('Try another move.');return;}cc.move(m);solved=true;noticeHub('Solved.');},cc.turn()==='b');btn(pane,'Back to tactics',puzzle);});btn(right,'Skip puzzle',puzzle);btn(right,'Start Survival Run',()=>puzzleScreen(true));}else link(right,'Back to puzzles','/?tab=puzzles');
  }puzzle();
 }
 async function community(){

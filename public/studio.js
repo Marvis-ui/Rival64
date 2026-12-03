@@ -7,13 +7,13 @@ const palettes={
  rose:['Rose','#f8e1e6','#b48292'],ice:['Glacier','#e1eff5','#8daec5'],olive:['Olive','#e9e5bc','#939263']
 };
 const sets={cburnett:'Classic',merida:'Merida',mpchess:'MP Chess',rhosgfx:'Rhos',shapes:'Shapes',papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
-const defaults={boardPalette:'sage',pieceSet:'cburnett',soundSet:'board',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
+const defaults={premoves:true,startSound:true,boardPalette:'sage',pieceSet:'cburnett',soundSet:'board',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
 let saved={...defaults};
 try{Object.assign(saved,JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}'));if(!('gameSound' in JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}')))saved.gameSound=localStorage.getItem('r64-sound')!=='off';}catch{}
 if(saved.studioVersion!==3||!Array.from($('soundSet').options).some(o=>o.value===saved.soundSet))saved.soundSet='board';
 saved.studioVersion=3;
 let draft={...saved},preview,chosen,turned=false;
-const switches=['showLast','showCoords','showTargets','animatePieces','gameSound'];
+const switches=['premoves','startSound','showLast','showCoords','showTargets','animatePieces','gameSound'];
 function button(parent,label,fn){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b;
 }
@@ -21,7 +21,7 @@ function applyStudio(){
  const root=document.documentElement;
  const colors=palettes[draft.boardPalette]||['Custom',draft.lightTile||'#ece3cf',draft.darkTile||'#768d83'];
  root.style.setProperty('--tile',colors[1]);root.style.setProperty('--deep',colors[2]);root.style.setProperty('--pieceSize',draft.pieceScale);
- root.dataset.pieces=draft.pieceSet;root.dataset.texture=draft.texture;root.style.setProperty('--markColor',draft.highlight);root.dataset.speed=draft.speed;
+ root.dataset.pieces=draft.pieceSet;document.getElementById('premoves').checked=draft.premoves;if(!draft.premoves&&pendingMove)cancelQueuedMove();root.dataset.texture=draft.texture;root.style.setProperty('--markColor',draft.highlight);root.dataset.speed=draft.speed;
  for(const [key,cls] of [['showCoords','prefsOffCoords'],['showLast','prefsOffLast'],['showTargets','hideTargets'],['animatePieces','staticPieces']])root.classList.toggle(cls,!draft[key]);
  for(const k of switches)$(k).checked=!!draft[k];
  for(const k of ['soundSet','volume','pieceScale','highlight','texture','speed'])$(k).value=draft[k];
@@ -39,7 +39,7 @@ for(const [id,name] of Object.entries(sets)){
  const b=button($('pieceGrid'),name,()=>update('pieceSet',id));b.dataset.choice='pieceSet';b.dataset.value=id;
  const art=pieceArt('n','w');b.prepend(art);
 }
-for(const name of ['Boards','Pieces','Sound','Display']){
+for(const name of ['Boards','Pieces','Sound','Display','Gameplay']){
  const b=button($('studioTabs'),name,()=>{for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==name;
  for(const tab of $('studioTabs').children)tab.setAttribute('aria-pressed',String(tab===b));});
  b.setAttribute('aria-pressed',String(name==='Boards'));

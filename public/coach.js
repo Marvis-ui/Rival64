@@ -61,7 +61,7 @@ function scheduleBot(){
    if(worker!==botSearch)return;
    const san=result.best;
    const move=playLocalMove({from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});
-   draw();glide(move);
+   selected=null;if(finishedLocal())pendingMove=null;draw();glide(move);if(pendingMove)queueMicrotask(runPremove);
   }catch(error){if(worker===botSearch){note('Bot interrupted. Retry the move.');const retry=document.createElement('button');retry.textContent='Retry bot';retry.onclick=()=>{note('');scheduleBot();};$('notice').append(retry);}}
   finally{worker.end();if(worker===botSearch)botSearch=null;}
  },160);
