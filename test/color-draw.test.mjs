@@ -13,9 +13,9 @@ test('strict colors, Auto, draw agreement and early abort',async()=>{
  const act=(seat,cmd,body={})=>roomAction(seat.id,cmd,body,seat.key,null);
  await act(a,'offerDraw');await assert.rejects(act(a,'acceptDraw'));
  await act(c,'declineDraw');await act(c,'move',{from:'e2',to:'e4',ply:0});
- await act(a,'move',{from:'e7',to:'e5',ply:1});await assert.rejects(act(a,'abort'));
+ await act(a,'move',{from:'e7',to:'e5',ply:1});
  await act(c,'offerDraw');assert.equal((await act(a,'acceptDraw')).result,'Draw by agreement');
- await find('w');assert.equal((await act(b,'abort')).result,'Game aborted');
+ await find('w');assert.equal((await act(b,'abort')).result,'White wins by resignation');
 });
 test('each online opening deadline aborts without rating and stops after both move',async()=>{
  useLocalStore(mkdtempSync(path.join(tmpdir(),'rival-deadline-')));
@@ -32,4 +32,20 @@ test('each online opening deadline aborts without rating and stops after both mo
   assert.equal(result.openingMs,null);
   if(count<2){assert.equal(result.result,'Game aborted');assert.equal(result.rating,undefined);assert.ok(!(await read('competition/ratings'))?.games?.[a.id]);}
  }
+});
+
+test('names, shared puzzle reservations and fixed rating changes',async()=>{
+ useLocalStore(mkdtempSync(path.join(tmpdir(),'rival-profile-')));
+ const {change}=await import('../lib/store.mjs');
+ const {setUsername,displayName,reservePuzzle,eloDelta,auth}=await import('../lib/accounts.mjs');
+ for(const n of ['alice','bob'])await change('users/'+n,()=>({sessions:[]}));
+ await setUsername('alice','Knight_7');
+ assert.equal(await displayName('alice'),'Knight_7');
+ await assert.rejects(setUsername('bob','KNIGHT_7'));
+ await assert.rejects(setUsername('alice','Bob'));
+ await assert.rejects(auth('register',{name:'knight_7'},{}));
+ assert.equal((await reservePuzzle('alice',['a','b'])).id,'a');
+ assert.equal((await reservePuzzle('alice',['a','b'])).id,'b');
+ assert.equal((await reservePuzzle('alice',['a','b'])).id,undefined);
+ assert.deepEqual([1,.5,0].map(x=>eloDelta(900,1600,x)),[9,0,-9]);
 });

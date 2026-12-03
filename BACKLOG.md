@@ -3,12 +3,12 @@
 ## Faster play
 - Test queued moves across reconnects.
 - Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
-- Extend arrow-key board navigation to the review and puzzle boards.
+- Test keyboard navigation with screen readers.
 
 ## Review and training
 - Compare alternative engine lines to identify only moves and verify sacrifices before awarding Brilliant.
 - Expand opening coverage and calibrate grades against player strength.
-- Build a personal retry queue from missed tactics, with spaced repetition and progress by theme.
+- Sync the missed-tactics retry queue across devices and add progress by theme.
 - Add puzzle ratings, timed races and head-to-head puzzle battles.
 - Let friends replay the same critical position and compare their continuations side by side.
 
@@ -24,6 +24,8 @@
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
 
 ## Implemented in the match update
+- Unique account usernames, fixed nine-point decisive results, searchable history and local favorites.
+- Shared fresh puzzle rotation across normal and Survival modes, generated mate fallback, optional spaced retries on this device and larger boards.
 - Live move navigation, replay to current position, Back to undo a queued move, and promotion artwork matching the board.
 - Ten seconds per player for the opening move in timed online games. Aborts do not change ratings.
 - Rating forecasts, connection retry countdown and printable tournament pairings.

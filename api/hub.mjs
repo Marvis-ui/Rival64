@@ -1,6 +1,6 @@
 import {googleClient,googleStart,googleLogin} from '../lib/google.mjs';
 import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
-import {user,auth,profile,remember,logout} from '../lib/accounts.mjs';
+import {user,auth,profile,remember,logout,setUsername,displayName,reservePuzzle} from '../lib/accounts.mjs';
 import {clubs} from '../lib/clubs.mjs';
 import {Chess} from '../lib/rules.mjs';
 import {fresh,roomKey} from '../lib/rooms.mjs';
@@ -12,6 +12,23 @@ export default wrapper(async(req,res,b)=>{
  if(['register','login'].includes(action))return auth(action,b,res);
  if(action==='logout')return logout(req,res);
  const name=await user(req);
+ if(action==='username')return setUsername(name,b.username);
+ if(action==='next-puzzle')return name?reservePuzzle(name,b.choices):{guest:true};
+ if(action==='labels'){
+  const names=[...new Set((b.names||[]).filter(x=>typeof x==='string'))].slice(0,100);
+  return {labels:Object.fromEntries(await Promise.all(names.map(async n=>[n,await displayName(n)])))};
+ }
+ if(action==='history'){
+  if(!name)fail('Sign in first.',401);
+  const ids=(await profile(name)).games,offset=Math.max(0,Number(b.offset)||0);
+  const rows=await Promise.all(ids.slice(offset,offset+24).map(async id=>{
+   const g=(await read(roomKey(id)))?.value;
+   if(!g||g.phase!=='finished'||(!g.moves.length&&!g.result.includes('resignation'))||!Object.values(g.names||{}).includes(name)||/^(Search|Game aborted)/.test(g.result))return null;
+   const [w,black]=await Promise.all([displayName(g.names.w),displayName(g.names.b)]);
+   return {id,w:w||'White',b:black||'Black',side:g.names.w===name?'w':'b',result:g.result,ratings:g.startRatings,minutes:g.seconds/60,inc:g.increment,count:Math.ceil(g.moves.length/2),at:g.finishedAt||g.since};
+  }));
+  return {rows:rows.filter(Boolean),next:offset+24<ids.length?offset+24:null};
+ }
  if(action==='google-start')return googleStart(req,res);
  if(action==='google-login')return googleLogin(req,res,b,name);
  if(action==='profile')return {...await profile(name),googleClientId:googleClient()};
