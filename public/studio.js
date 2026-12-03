@@ -1,12 +1,13 @@
 'use strict';
 const palettes={
+ lake:['Lake','#dfedf5','#739bb8'],mahogany:['Mahogany','#f3dbc0','#894c3d'],forest:['Forest','#ecedce','#537759'],ash:['Ash','#ececec','#85888b'],honey:['Honey','#fff1c4','#ca8d30'],plum:['Plum','#f1dbeb','#86587c'],denim:['Denim','#cbdcef','#48678b'],coral:['Coral','#ffe2d5','#b86154'],jade:['Jade','#d3efe1','#31816e'],coffee:['Coffee','#e8cfb7','#805d48'],lilac:['Lilac','#ede9ff','#8178bd'],graphite:['Graphite','#cdd0cd','#555b60'],
  slate:['Slate','#c7cfd2','#687985'],sage:['Tournament','#e7ecd1','#769656'],violet:['Violet','#ece3f3','#9583af'],
  walnut:['Walnut','#f0d7b1','#98714e'],ocean:['Ocean','#d2e8ee','#52839a'],sand:['Sandstone','#f7e5c4','#c1976c'],
  mint:['Mint','#d2f0de','#5e9281'],clay:['Terracotta','#f6dfc7','#bb7867'],night:['Midnight','#9dabbf','#4e607d'],
  rose:['Rose','#f8e1e6','#b48292'],ice:['Glacier','#e1eff5','#8daec5'],olive:['Olive','#e9e5bc','#939263']
 };
-const sets={papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
-const defaults={boardPalette:'sage',pieceSet:'papercut',soundSet:'walnut',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
+const sets={cburnett:'Classic',merida:'Merida',mpchess:'MP Chess',rhosgfx:'Rhos',shapes:'Shapes',papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
+const defaults={boardPalette:'sage',pieceSet:'cburnett',soundSet:'walnut',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
 let saved={...defaults};
 try{Object.assign(saved,JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}'));if(!('gameSound' in JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}')))saved.gameSound=localStorage.getItem('r64-sound')!=='off';}catch{}
 if(!saved.studioVersion&&saved.soundSet==='wood')saved.soundSet='piano';

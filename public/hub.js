@@ -29,11 +29,13 @@ async function googleButton(parent,account,done){
    if(!window.google?.accounts?.id)await new Promise((resolve,reject)=>{
      const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=resolve;script.onerror=reject;document.head.append(script);
    });
-   google.accounts.id.initialize({client_id:account.googleClientId,nonce,callback:async response=>{
+   google.accounts.id.initialize({client_id:account.googleClientId,nonce,auto_select:false,button_auto_select:false,callback:async response=>{
      try {await call('google-login',{credential:response.credential});done();}catch(e){noticeHub(e.message);}
    }});
-   if(account.name)elem('p','Link Google to this player account',holder);
-   google.accounts.id.renderButton(holder,{theme:'filled_black',size:'large',text:'continue_with'});
+   holder.className='googleChoice';
+   const icon=elem('div',null,holder);
+   elem('span',account.name?'Link a Google account':'Sign in with Google',holder);
+   google.accounts.id.renderButton(icon,{type:'icon',theme:'outline',size:'large',shape:'square',text:'signin_with'});
  } catch {holder.textContent='Google sign-in could not load. Try again in your browser.';}
 }
 async function accountScreen(){
