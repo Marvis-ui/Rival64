@@ -1,7 +1,7 @@
 # Rival64 product backlog
 
 ## Faster play
-- Add a visible reconnect countdown and test queued moves across reconnects.
+- Test queued moves across reconnects.
 - Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
 - Extend arrow-key board navigation to the review and puzzle boards.
 
@@ -14,7 +14,7 @@
 
 ## Community and competition
 - Add searchable player profiles, friends, direct challenges, presence and notification controls.
-- Add Swiss events, live spectator directories, tournament broadcasts and printable pairings for physical boards.
+- Add Swiss events, live spectator directories, tournament broadcasts.
 - Add club seasons, rivalry records, team standings and recurring events.
 - Build a moderation queue for reports, blocking, appeals and fair-play decisions.
 
@@ -24,6 +24,9 @@
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
 
 ## Implemented in the match update
+- Live move navigation, replay to current position, Back to undo a queued move, and promotion artwork matching the board.
+- Ten seconds per player for the opening move in timed online games. Aborts do not change ratings.
+- Rating forecasts, connection retry countdown and printable tournament pairings.
 - Auto color assignment, optional strict matchmaking colors and bot side selection.
 - Ordered premoves with cancellation, optional auto-queen, draw offers and early aborts.
 - Captures, material balance, arrow keys and a board focus view.

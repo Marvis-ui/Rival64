@@ -16,6 +16,9 @@ test('custom clocks, reconnect, rematch ratings and club standings',async()=>{
  await assert.rejects(roomAction(a.id,'move',{from:'a2',to:'a6',ply:0},a.key,white));
  await roomAction(a.id,'move',{from:'e2',to:'e4',ply:0},a.key,white);
  const before=await roomAction(a.id,null,{},null,black);assert.deepEqual(before.moves,['e4']);
+ assert.deepEqual(before.forecast,[12,0,-12]);
+ await roomAction(a.id,'move',{from:'e7',to:'e5',ply:1},b.key,black);
+ await roomAction(a.id,'move',{from:'g1',to:'f3',ply:2},a.key,white);
  await change(roomKey(a.id),g=>({...g,since:Date.now()-10000,clocks:{...g.clocks,b:1000}}));
  const expired=await roomAction(a.id,null,{},null,white);assert.equal(expired.result,'White wins on time');
  assert.deepEqual((await roomAction(a.id,null,{},null,black)).clocks,expired.clocks);

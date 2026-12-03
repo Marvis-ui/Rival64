@@ -47,3 +47,27 @@ html[data-texture=grain] .sq{background-image:repeating-linear-gradient(3deg,tra
 #board .sq:focus-visible{outline:4px solid #ffbf32;outline-offset:-4px;z-index:2}
 #match .heading{flex-wrap:wrap}
 
+
+#match #review:not([hidden]){display:block;text-align:center}
+#ply{display:block;font-size:13px;margin:8px;color:#bec7cb}
+.transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.transport button{min-width:0;padding:4px;font-size:24px;height:46px}
+#replayLive{font-size:18px}
+.matchDecisions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.matchDecisions button,.moveRow button{background:transparent;border:0;box-shadow:none;text-align:left;padding:7px}
+.moveRow button[aria-current],.matchDecisions button:hover,.moveRow button:hover{background:#ff995333;color:#ffbc93}
+#deadline{padding:10px;background:#543922;color:#ffe1ac;border-radius:8px;margin:6px 0;text-align:center;font-weight:bold}
+#promotion #choices{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#choices button{width:min(17vw,74px);aspect-ratio:1;padding:2px;background:#a5b1bb;display:grid;place-items:center;position:relative}
+#choices button:hover,#choices button:focus-visible{background:#ffb48a}
+#choices .pieceArt{width:90%;height:90%;position:static;display:block}
+
+.pairingPrint{display:none}
+@media print{
+ body:has(>.pairingPrint)>:not(.pairingPrint){display:none!important}
+ body:has(>.pairingPrint){display:block!important;background:white!important;margin:0!important;padding:0!important}
+ body>.pairingPrint{display:block;color:black;background:white}
+ .pairingPrint table{width:100%;border-collapse:collapse}
+ .pairingPrint th,.pairingPrint td{border:1px solid black;padding:12pt;text-align:left;color:black}
+ .pairingPrint tr{break-inside:avoid}
+}

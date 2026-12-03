@@ -170,7 +170,16 @@ async function community(){
   if(c.host===account.name&&!e.finished)btn(buttons,e.rounds.length?'Advance round':'Start first round',async()=>{await act('event-round');await refreshEvent();});
   btn(buttons,'Refresh standings',refreshEvent);btn(buttons,'Copy event link',()=>share(location.href,p));
   const table=panel(e.finished?'Final standings':'Standings');e.table.forEach((v,i)=>elem('div',(i+1)+'. '+v.name+' · '+v.points+' points'+(e.type==='Survival Arena'?' · '+Math.max(0,3-v.losses)+' lives':''),table,'scoreline'));
-  for(let i=e.rounds.length-1;i>=0;i--){const round=panel('Round '+(i+1));for(const [n,m] of e.rounds[i].entries()){
+  for(let i=e.rounds.length-1;i>=0;i--){const round=panel('Round '+(i+1));
+   btn(round,'Print pairings',()=>{
+    const sheet=document.createElement('section');sheet.className='pairingPrint';
+    elem('h1',(c.title||'Rival64')+' · Round '+(i+1),sheet);
+    const table=elem('table',null,sheet);
+    const head=elem('tr',null,table);for(const title of ['Board','White','Black','Result'])elem('th',title,head);
+    e.rounds[i].forEach((m,n)=>{const row=elem('tr',null,table);for(const value of [String(n+1),m.w,m.b||'Bye',m.outcome||'________'])elem('td',value,row);});
+    document.querySelector('.pairingPrint')?.remove();document.body.append(sheet);
+    window.addEventListener('afterprint',()=>sheet.remove(),{once:true});window.print();
+   });for(const [n,m] of e.rounds[i].entries()){
    const line=elem('div',null,round,'scoreline');elem('strong','Board '+(n+1)+' · '+m.w+' vs '+(m.b||'bye'),line);elem('p',m.outcome||'Awaiting result',line);
    if(m.b&&[m.w,m.b].includes(account.name)&&!m.outcome){
     if(e.format==='online')btn(line,'Take your seat',async()=>{const r=await act('event-play',{game:m.game});location.href='/?game='+r.game;});

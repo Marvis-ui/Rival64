@@ -15,7 +15,7 @@ function tickBot(){
  const side=botClock.running,left=remainingBot(side);
  if(left<=10000&&left>0&&!warnedClocks.has(localKey+side)){warnedClocks.add(localKey+side);chessCue('low');}
  if(left>0)return;
- botClock[side]=0;botClock.running=null;flagResult=(side==='w'?'Black':'White')+' wins on time';
+ stopPlayback();review=null;botClock[side]=0;botClock.running=null;flagResult=(side==='w'?'Black':'White')+' wins on time';
  stopBot();selected=null;if($('promotion').open)$('promotion').close('');
  saveLocal();draw();
 }
@@ -61,7 +61,7 @@ function scheduleBot(){
    if(worker!==botSearch)return;
    const san=result.best;
    const move=playLocalMove({from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});
-   selected=null;if(finishedLocal())pendingMove=null;draw();glide(move);if(pendingMove)queueMicrotask(runPremove);
+   selected=null;if(finishedLocal()){pendingMove=null;stopPlayback();review=null;}draw();if(review===null)glide(move);if(pendingMove)queueMicrotask(runPremove);
   }catch(error){if(worker===botSearch){note('Bot interrupted. Retry the move.');const retry=document.createElement('button');retry.textContent='Retry bot';retry.onclick=()=>{note('');scheduleBot();};$('notice').append(retry);}}
   finally{worker.end();if(worker===botSearch)botSearch=null;}
  },160);

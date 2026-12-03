@@ -17,3 +17,19 @@ test('strict colors, Auto, draw agreement and early abort',async()=>{
  await act(c,'offerDraw');assert.equal((await act(a,'acceptDraw')).result,'Draw by agreement');
  await find('w');assert.equal((await act(b,'abort')).result,'Game aborted');
 });
+test('each online opening deadline aborts without rating and stops after both move',async()=>{
+ useLocalStore(mkdtempSync(path.join(tmpdir(),'rival-deadline-')));
+ const {change,read}=await import('../lib/store.mjs');
+ for(const count of [0,1,2]){
+  const a=await newRoom({minutes:1,increment:0},null);
+  const b=await roomAction(a.id,'join',{},null,null);
+  const act=(s,cmd,body={})=>roomAction(a.id,cmd,body,s.key,null);
+  if(count)await act(a,'move',{from:'e2',to:'e4',ply:0});
+  if(count===2)await act(b,'move',{from:'e7',to:'e5',ply:1});
+  await change('rooms/'+a.id,g=>({...g,rated:true,names:{w:'alice',b:'bob'},since:Date.now()-10100}));
+  const result=await act(a,null);
+  assert.equal(result.phase,count===2?'playing':'finished');
+  assert.equal(result.openingMs,null);
+  if(count<2){assert.equal(result.result,'Game aborted');assert.equal(result.rating,undefined);assert.ok(!(await read('competition/ratings'))?.games?.[a.id]);}
+ }
+});
