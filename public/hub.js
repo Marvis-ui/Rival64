@@ -33,9 +33,9 @@ async function googleButton(parent,account,done){
      try {await call('google-login',{credential:response.credential});done();}catch(e){noticeHub(e.message);}
    }});
    holder.className='googleChoice';
-   const icon=elem('div',null,holder);
-   elem('span',account.name?'Link a Google account':'Sign in with Google',holder);
-   google.accounts.id.renderButton(icon,{type:'icon',theme:'outline',size:'large',shape:'square',text:'signin_with'});
+   if(account.name)elem('span','Link your Google account',holder);
+   const googleControl=elem('div',null,holder,'googleControl');
+   google.accounts.id.renderButton(googleControl,{type:'standard',theme:'outline',size:'large',width:196,shape:'rectangular',text:'signin_with'});
  } catch {holder.textContent='Google sign-in could not load. Try again in your browser.';}
 }
 async function accountScreen(){

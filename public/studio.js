@@ -7,12 +7,11 @@ const palettes={
  rose:['Rose','#f8e1e6','#b48292'],ice:['Glacier','#e1eff5','#8daec5'],olive:['Olive','#e9e5bc','#939263']
 };
 const sets={cburnett:'Classic',merida:'Merida',mpchess:'MP Chess',rhosgfx:'Rhos',shapes:'Shapes',papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
-const defaults={boardPalette:'sage',pieceSet:'cburnett',soundSet:'walnut',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
+const defaults={boardPalette:'sage',pieceSet:'cburnett',soundSet:'board',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
 let saved={...defaults};
 try{Object.assign(saved,JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}'));if(!('gameSound' in JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}')))saved.gameSound=localStorage.getItem('r64-sound')!=='off';}catch{}
-if(!saved.studioVersion&&saved.soundSet==='wood')saved.soundSet='piano';
-if(!['walnut','stone','glass'].includes(saved.soundSet))saved.soundSet='walnut';
-saved.studioVersion=2;
+if(saved.studioVersion!==3||!Array.from($('soundSet').options).some(o=>o.value===saved.soundSet))saved.soundSet='board';
+saved.studioVersion=3;
 let draft={...saved},preview,chosen,turned=false;
 const switches=['showLast','showCoords','showTargets','animatePieces','gameSound'];
 function button(parent,label,fn){
@@ -28,7 +27,8 @@ function applyStudio(){
  for(const k of ['soundSet','volume','pieceScale','highlight','texture','speed'])$(k).value=draft[k];
  $('lightTile').value=colors[1];$('darkTile').value=colors[2];$('volLabel').textContent=draft.volume+'%';
  for(const b of document.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',String(draft[b.dataset.choice]===b.dataset.value));
- for(const b of $('cueGrid').children)b.disabled=!draft.gameSound;
+ $('listenLine').disabled=!draft.gameSound||!Number(draft.volume);
+ for(const b of $('cueGrid').children)b.disabled=$('listenLine').disabled;
 }
 function update(k,v){draft[k]=v;applyStudio();}
 for(const [id,[name,light,dark]] of Object.entries(palettes)){
@@ -44,11 +44,38 @@ for(const name of ['Boards','Pieces','Sound','Display']){
  for(const tab of $('studioTabs').children)tab.setAttribute('aria-pressed',String(tab===b));});
  b.setAttribute('aria-pressed',String(name==='Boards'));
 }
-for(const [key,label] of Object.entries({move:'Move',capture:'Capture',castle:'Castle',check:'Check',promotion:'Promotion',low:'Low time',mate:'Checkmate',loss:'Loss',draw:'Draw',finish:'Game end'}))button($('cueGrid'),'▷ '+label,()=>{unlockAudio();chessCue(key);});
+for(const [key,label] of Object.entries({move:'Move',capture:'Capture',castle:'Castle',check:'Check',promotion:'Promotion',low:'Low time',mate:'Checkmate',loss:'Loss',draw:'Draw',finish:'Game end'}))button($('cueGrid'),'▷ '+label,()=>{endDemo();chessCue(key);});
 for(const k of switches)$(k).onchange=()=>update(k,$(k).checked);
 for(const k of ['soundSet','pieceScale','texture','speed','highlight'])$(k).onchange=()=>update(k,$(k).value);
 $('volume').oninput=()=>update('volume',Number($('volume').value));
 for(const k of ['lightTile','darkTile'])$(k).oninput=()=>{draft.lightTile=$('lightTile').value;draft.darkTile=$('darkTile').value;update('boardPalette','custom');};
+let demoTimer=null,priorPosition=null;
+function endDemo(){
+ clearTimeout(demoTimer);demoTimer=null;stopCues();
+ if(priorPosition){preview=priorPosition;priorPosition=null;chosen=null;renderPreview();}
+ $('listenLine').textContent='Play sample game';$('soundCaption').textContent='';
+}
+$('listenLine').onclick=()=>{
+ if(demoTimer){endDemo();return;}
+ priorPosition=preview;preview=new Chess();chosen=null;renderPreview();
+ $('listenLine').textContent='Stop sample';
+ const moves=['e4','e5','Nf3','Nc6','Bc4','Nf6','O-O','Nxe4','Re1'];
+ let index=0;
+ function next(){
+  if(index===moves.length){endDemo();return;}
+  const move=preview.move(moves[index++]);renderPreview();glide(move,$('studioBoard'));
+  $('soundCaption').textContent=(move.color==='w'?'White':'Black')+' · '+move.san;
+  moveCue(move.san);demoTimer=setTimeout(next,650);
+ }
+ next();
+};
+$('soundSet').addEventListener('change',()=>{endDemo();chessCue('move');});
+$('gameSound').addEventListener('change',endDemo);
+$('volume').addEventListener('input',endDemo);
+$('boardPrefs').addEventListener('close',endDemo);
+$('studioTabs').addEventListener('click',endDemo);
+$('resetPreview').addEventListener('click',endDemo,true);
+$('studioBoard').addEventListener('click',e=>{if(demoTimer){e.stopPropagation();endDemo();}},true);
 function resetPosition(){preview=new Chess();for(const m of ['e4','e5','Nf3','Nc6','Bc4','Nf6'])preview.move(m);chosen=null;renderPreview();}
 function renderPreview(){
  const panel=$('studioBoard'),last=preview.history({verbose:true}).at(-1),legal=chosen?preview.moves({square:chosen,verbose:true}):[];

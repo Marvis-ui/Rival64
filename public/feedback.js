@@ -12,7 +12,40 @@ function unlockAudio(){
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlockAudio,{passive:true});
 
 const samples=new Map();
-let cueNumber=0,activeSound=null;
+let cueNumber=0;
+const voices=new Set();
+function stopCues(){
+ cueNumber++;
+ for(const voice of voices)voice.stop();
+ voices.clear();
+}
+const boardPacks={
+ board:{rate:1,cutoff:17000,gain:1},
+ heavy:{rate:.76,cutoff:5300,gain:1.08},
+ quiet:{rate:.93,cutoff:1300,gain:.68},
+ fast:{rate:1.23,cutoff:14000,gain:.92}
+};
+// One event per move. The timing distinguishes special moves without overlapping alerts.
+const strokes={
+ move:[['place',0,1]],capture:[['take',0,1]],
+ castle:[['place',0,.93],['place',.14,1.14]],
+ check:[['take',0,1.18],['place',.19,1.4]],
+ promotion:[['place',0,1],['place',.12,1.26],['place',.24,1.5]],
+ low:[['place',0,1.8],['place',.18,1.8]],
+ mate:[['take',0,.94],['place',.21,1.2],['place',.39,1.5]],
+ loss:[['take',0,1],['place',.24,.73]],
+ draw:[['place',0,.92],['place',.26,.92]],
+ finish:[['take',0,1],['place',.24,1.25]]
+};
+function cuePlan(pack,kind){
+ if(boardPacks[pack])return strokes[kind].map(([name,delay,rate])=>['/'+name+'.mp3',delay,rate]);
+ if(['nes','piano','futuristic'].includes(pack)){
+  const files={move:'Move',capture:'Capture',castle:'Move',check:'Check',promotion:'Victory',low:'Check',mate:'Victory',loss:'Defeat',draw:'Draw',finish:'Victory'};
+  const url='/sound/'+pack+'/'+files[kind]+'.mp3';
+  return kind==='castle'?[[url,0,1],[url,.14,1.15]]:[[url,0,kind==='low'?1.45:1]];
+ }
+ return [['/audio/'+pack+'/'+kind+'.wav',0,1]];
+}
 function sample(url){
  if(!samples.has(url)){
   samples.set(url,fetch(url).then(r=>{if(!r.ok)throw Error('Missing sound');return r.arrayBuffer();}).then(bytes=>chessAudio.decodeAudioData(bytes)).catch(e=>{samples.delete(url);throw e;}));
@@ -20,20 +53,33 @@ function sample(url){
  return samples.get(url);
 }
 async function chessCue(kind){
- const ticket=++cueNumber,pack=document.getElementById('soundSet').value;
+ stopCues();
+ const ticket=cueNumber,pack=document.getElementById('soundSet').value;
  const volume=Number(document.getElementById('volume').value)/100;
  if(!soundToggle.checked||!volume)return;
- const url='/audio/'+pack+'/'+kind+'.wav';
  unlockAudio();
- if(!chessAudio){const clip=new Audio(url);clip.volume=volume;clip.play().catch(()=>{});return;}
+ const plan=cuePlan(pack,kind);
  try{
-  const audio=await sample(url);
-  if(ticket!==cueNumber||chessAudio.state!=='running'||!soundToggle.checked)return;
-  if(activeSound)activeSound.stop();
-  const voice=chessAudio.createBufferSource(),gain=chessAudio.createGain();
-  voice.buffer=audio;gain.gain.value=volume;voice.connect(gain);gain.connect(chessAudio.destination);
-  activeSound=voice;voice.onended=()=>{if(activeSound===voice)activeSound=null;};voice.start();
- }catch{}
+  if(!chessAudio)throw Error('Audio unavailable');
+  await chessAudio.resume();
+  const buffers=await Promise.all(plan.map(([url])=>sample(url)));
+  if(ticket!==cueNumber||!soundToggle.checked)return;
+  const settings=boardPacks[pack]||{rate:1,cutoff:20000,gain:1};
+  const filter=chessAudio.createBiquadFilter(),gain=chessAudio.createGain();
+  filter.type='lowpass';filter.frequency.value=settings.cutoff;filter.Q.value=.1;
+  gain.gain.value=volume*settings.gain;filter.connect(gain);gain.connect(chessAudio.destination);
+  const start=chessAudio.currentTime;
+  plan.forEach(([,delay,rate],i)=>{
+   const voice=chessAudio.createBufferSource();voice.buffer=buffers[i];
+   voice.playbackRate.value=rate*settings.rate;
+   const level=chessAudio.createGain();level.gain.value=plan[i][0]==='/place.mp3'?1.9:1;
+   voice.connect(level);level.connect(filter);voices.add(voice);voice.onended=()=>voices.delete(voice);
+   voice.start(start+delay);
+  });
+ }catch{
+  const caption=document.getElementById('soundCaption');
+  if(caption)caption.textContent='Could not play this sound. Try again.';
+ }
 }
 function moveCue(san){
  if(!san||san.includes('#'))return;

@@ -120,3 +120,9 @@ html[data-pieces="mpchess"] .pieceArt svg{display:none}
 [data-man="bR"]{--mpchess:url('/piece/mpchess/bR.svg')}
 [data-man="bQ"]{--mpchess:url('/piece/mpchess/bQ.svg')}
 [data-man="bK"]{--mpchess:url('/piece/mpchess/bK.svg')}
+
+.googleChoice{flex-wrap:wrap}
+.googleControl{background:white;border-radius:10px;width:196px;overflow:hidden;line-height:0}
+.googleControl:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+#listenLine{margin-top:12px;width:100%}
+#soundCaption{display:block;color:var(--muted);font-size:13px;margin-top:8px}
