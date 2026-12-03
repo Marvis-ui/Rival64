@@ -72,7 +72,7 @@ function engine(){
  if(m)result={score:m[1]==='mate'?Math.sign(+m[2]||-1)*10000:+m[2],mate:m[1]==='mate'?+m[2]:null};
  if(line.startsWith('bestmove')&&resolve){clearTimeout(timeout);resolve({...result,best:line.split(' ')[1]});resolve=null;}};
  worker.onerror=()=>{clearTimeout(timeout);reject?.(Error('Analysis engine could not start.'));};
- return {evaluate(fen){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go depth 8');});},end:()=>worker.terminate()};
+ return {evaluate(fen,limit="depth 8"){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go '+limit);});},end:()=>worker.terminate()};
 }
 async function reviewScreen(){
  show('Game review');if(query.has('localId')){const g=readLocalArchive().find(g=>g.id===query.get('localId'));if(!g)bad('Game unavailable on this device.');return reviewGame(g.pgn);}if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
@@ -87,9 +87,9 @@ async function reviewGame(pgn,initial=0,variation=null){
  const data=replayData(pgn);show(sessionReview?'Review together':'Game review');const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Moves',wrap),c=new Chess(data.fen);let ply=initial,showBoard,syncStamp=0,marks=[];
  const readPly=()=>{c.load(data.fen);for(const san of data.moves.slice(0,ply))c.move(san);};readPly();if(variation)c.load(variation);
  const label=elem('p','',left), place=elem('div',null,left),row=actions(left),line=elem('p','',left);
- function paint(){showBoard();for(const sq of marks)place.querySelector('[aria-label^='+sq+']')?.classList.add('reviewMark');label.textContent='Move '+Math.ceil(ply/2)+' · '+(data.moves[ply-1]||'Starting position');}
+ let paintReport=()=>{};function paint(){showBoard();paintReport();reviewArrow(place,c.history({verbose:true}).at(-1));list.selectedIndex=ply;for(const sq of marks)place.querySelector('[aria-label^='+sq+']')?.classList.add('reviewMark');label.textContent='Move '+Math.ceil(ply/2)+' · '+(data.moves[ply-1]||'Starting position');}
  async function send(){if(sessionReview){const r=await call('review-set',{id:sessionReview,ply,fen:c.fen(),marks});syncStamp=r.last;}}
- showBoard=mini(place,c,async m=>{c.move(m);line.textContent='Variation · '+m.san;paint();await send();});
+ showBoard=mini(place,c,async m=>{c.move(m);line.textContent='Variation · '+m.san;paint();reviewArrow(place,m);await send();});
  async function go(n){ply=Math.max(0,Math.min(n,data.moves.length));readPly();line.textContent='';paint();await send();}
  btn(row,'Previous',()=>go(ply-1));btn(row,'Next',()=>go(ply+1));btn(row,'Reset variation',()=>go(ply));
  const list=select(right,'Jump to a move',['Start',...data.moves.map((s,i)=>(i+1)+'. '+s)]);list.onchange=()=>go(list.selectedIndex);
@@ -98,16 +98,12 @@ async function reviewGame(pgn,initial=0,variation=null){
  btn(tools,'Play a friend from here',async()=>{const r=await call('position',{fen:c.fen()});localStorage.setItem('seat:'+r.id,r.key);location.href='/?game='+r.id;});
  btn(tools,'Play a bot from here',()=>{if(c.game_over())bad('Choose an earlier, playable move.');$('hub').hidden=true;clearInterval(syncTimer);engineJob++;enter('bot',{fen:c.fen(),level:'1',rotated:c.turn()==='b'});saveLocal();});
  btn(tools,'Save to account',async()=>{await call('archive',{pgn});noticeHub('Saved in your game history.');});
- const feedback=elem('p','',right);feedback.id='analysisText';
- btn(right,'Analyze full game',async()=>{const job=++engineJob,e=engine(),pos=new Chess(data.fen),drops=[];try{
-  let before=await e.evaluate(pos.fen());
-  for(let i=0;i<data.moves.length;i++){if(job!==engineJob)return;const mover=pos.turn(),best=new Chess(pos.fen()),choice=before.best?uci(best,before.best)?.san:null;
-   pos.move(data.moves[i]);const after=pos.game_over()?{score:pos.in_checkmate()?-10000:0}:await e.evaluate(pos.fen());
-   drops.push({i,loss:Math.max(0,before.score+after.score),choice,mover});before=after;feedback.textContent='Analyzing '+(i+1)+' / '+data.moves.length;
-  }
-  drops.sort((a,b)=>b.loss-a.loss);const top=drops[0];feedback.textContent=top.loss<30?'No large evaluation swing found at this depth.':(top.mover==='w'?'White':'Black')+' played '+data.moves[top.i]+'. The engine preferred '+top.choice+'.';
-  await go(top.i);if(top.choice)btn(right,'Save turning point as a puzzle',async()=>{const c=new Chess(data.fen);for(const m of data.moves.slice(0,top.i))c.move(m);await call('practice',{fen:c.fen(),san:top.choice});noticeHub('Saved in your personal puzzles.');});for(const d of drops.filter(x=>x.loss>=50).slice(0,5))btn(right,'Revisit '+(d.i+1)+' · '+data.moves[d.i],()=>go(d.i));
- }finally{e.end();}});
+ paintReport=mountReview(right,place,data,go,()=>ply,row=>{
+   c.load(row.fen);c.move(row.best.san);paint();reviewArrow(place,row.best);line.textContent='Engine alternative · '+row.best.san;
+   for(const cell of place.querySelectorAll('[data-grade]')){delete cell.dataset.grade;cell.classList.remove('reviewMark');}
+   for(const sq of [row.best.from,row.best.to])place.querySelector('[aria-label^="'+sq+' "]')?.classList.add('reviewMark');
+ });
+ btn(tools,'Save best move as puzzle',async()=>{if(!ply)bad('Select a move first.');const pos=new Chess(data.fen);for(const san of data.moves.slice(0,ply-1))pos.move(san);const e=engine();try{const r=await e.evaluate(pos.fen()),fen=pos.fen(),san=uci(pos,r.best).san;await call('practice',{fen,san});noticeHub('Saved in your personal puzzles.');}finally{e.end();}});
  function startSync(){clearInterval(syncTimer);syncTimer=setInterval(async()=>{try{const r=await call('review-get',{id:sessionReview});if(r.last>syncStamp){syncStamp=r.last;ply=r.ply;marks=r.marks||[];c.load(r.fen);paint();}}catch{}},2200);}
  if(sessionReview)startSync();paint();
 }
@@ -168,3 +164,5 @@ $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';}
 document.querySelector('.brand').addEventListener('click',()=>{if(selectedTab)location.href='/';});
 $('fullReview').onclick=()=>{location.href='/?tab=review&gameId='+id;};
 if(!selectedTab)setInterval(()=>{if(game?.expected&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';},500);
+
+

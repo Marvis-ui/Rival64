@@ -2,7 +2,7 @@
 function readLocalArchive(){try{return JSON.parse(localStorage.getItem('r64-finished')||'[]');}catch{return [];}}
 function rememberFinishedLocal(){
  const games=readLocalArchive();if(games.some(g=>g.id===localKey))return;
- const result=resultInfo(local,'',null).reason;
+ const result=resultInfo(local,flagResult,null).reason;
  games.unshift({id:localKey,pgn:local.pgn(),result,at:Date.now(),title:playMode==='bot'?'Bot match':'Pass and play'});
  localStorage.setItem('r64-finished',JSON.stringify(games));
 }
@@ -55,3 +55,5 @@ addEventListener('DOMContentLoaded',()=>{
  board.addEventListener('pointercancel',()=>{reset();selected=null;draw();});
  board.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
 });
+
+

@@ -106,6 +106,12 @@ function showGameResult(position,result,color,stamp,audible){
     announcedResult=stamp;
     $('resultTitle').textContent=summary.title;$('resultDetail').textContent=summary.detail;$('resultScore').textContent=summary.score;
     $('playAgain').hidden=online()&&!game.color;$('playAgain').textContent=online()&&game.offer?'Accept rematch':'Rematch';$('playAgain').disabled=!!game?.offer&&game.offer===game.color;$('resultReview').disabled=!position.history().length;
+    const rating=game?.rating;
+    if(color&&rating?.[color]!=null){
+      const change=color==='w'?rating.delta:-rating.delta;
+      $('resultScore').textContent+=' · '+rating.pool+' '+rating[color]+' ('+(change>=0?'+':'')+change+')';
+    }
+    summarizePosition(position,color,stamp);
     if(!$('gameResult').open)$('gameResult').showModal();
     if(audible)chessCue(summary.title==='You lost'?'loss':summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
   }
@@ -115,8 +121,10 @@ document.getElementById('seeBoard').onclick=()=>document.getElementById('gameRes
 document.getElementById('playAgain').onclick=()=>{
   $('gameResult').close();
   if(online()){$('rematch').click();return;}
-  const fen=local.header().FEN;enter(playMode,{fen,level:$('difficulty').value,rotated:!rotated});saveLocal();
+  const fen=local.header().FEN;enter(playMode,{fen,level:$('difficulty').value,rotated:playMode==='bot'?rotated:!rotated});if(playMode==='bot')startBotGame();else saveLocal();
 };
 
 document.getElementById('resultReview').onclick=()=>{if(!online()){rememberFinishedLocal();}location.assign(online()?'/?tab=review&gameId='+id:'/?tab=review&localId='+localKey);};
 document.getElementById('newMatch').onclick=()=>location.assign('/');
+
+

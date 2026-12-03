@@ -1,0 +1,174 @@
+'use strict';
+let botStarted=false,botClock=null,flagResult='',botSearch=null;
+function finishedLocal(){return Boolean(flagResult)||local.game_over();}
+function stopBot(){clearTimeout(botTimer);botSearch?.end();botSearch=null;}
+function remainingBot(color){
+ return botClock[color]-(botClock.running===color?Math.max(0,Date.now()-botClock.since):0);
+}
+function tickBot(){
+ if(playMode!=='bot')return;
+ for(const [el,color] of [['topClock',rotated?'w':'b'],['bottomClock',rotated?'b':'w']]){
+  $(el).textContent=botClock?clockText(remainingBot(color)):'∞';
+  $(el).classList.toggle('ticking',botClock?.running===color);
+ }
+ if(!botClock?.running)return;
+ const side=botClock.running,left=remainingBot(side);
+ if(left<=10000&&left>0&&!warnedClocks.has(localKey+side)){warnedClocks.add(localKey+side);chessCue('low');}
+ if(left>0)return;
+ botClock[side]=0;botClock.running=null;flagResult=(side==='w'?'Black':'White')+' wins on time';
+ stopBot();selected=null;if($('promotion').open)$('promotion').close('');
+ saveLocal();draw();
+}
+function playLocalMove(move){
+ tickBot();if(finishedLocal())return null;
+ const side=local.turn(),played=local.move(move);if(!played)return null;
+ if(botClock){
+  botClock[side]=Math.max(0,remainingBot(side))+botClock.extra;
+  botClock.running=local.game_over()?null:local.turn();botClock.since=Date.now();
+ }
+ if(!local.game_over())moveCue(played.san);
+ saveLocal();return played;
+}
+function startBotGame(){
+ if(botStarted&&!finishedLocal())return;
+ botStarted=true;flagResult='';
+ const [minutes,extra]=$('botClock').value.split(',').map(Number);
+ botClock=minutes?{w:minutes*60000,b:minutes*60000,extra:extra*1000,running:local.turn(),since:Date.now()}:null;
+ saveLocal();draw();scheduleBot();
+}
+function botPanel(){
+ const active=botStarted&&!finishedLocal();
+ $('botSetup').hidden=false;$('startBot').hidden=botStarted;
+ $('difficulty').disabled=$('botClock').disabled=botStarted;
+ $('restart').hidden=!botStarted;
+ const human=local.header().FEN?.split(' ')[1]||'w';
+ $('mode').classList.toggle('liveBot',active);
+ if(!botStarted){$('mode').textContent='Ready to play';$('status').textContent='Choose an opponent and a clock, then press Play.';}
+ else if(active){
+  $('mode').textContent='● Live · '+(local.turn()===human?'Your move':'Bot thinking')+(local.in_check()?' · Check':'');
+  $('status').textContent='Game started. You play '+(human==='w'?'White':'Black')+'. '+(botClock?'The clock is running.':'Untimed game.');
+ }else $('status').textContent=flagResult||resultInfo(local,'',human).reason;
+ tickBot();
+}
+function scheduleBot(){
+ stopBot();
+ if(playMode!=='bot'||!botStarted||finishedLocal()||local.turn()===(local.header().FEN?.split(' ')[1]||'w'))return;
+ botTimer=setTimeout(async()=>{
+  const level=Number($('difficulty').value),worker=engine();botSearch=worker;
+  try{
+   const budget=botClock?Math.max(50,Math.min(4000,Math.floor(remainingBot(local.turn())/24))):4000;
+   const result=await worker.evaluate(local.fen(),'depth '+[2,5,10,15][level]+' movetime '+budget);
+   if(worker!==botSearch)return;
+   const san=result.best;
+   const move=playLocalMove({from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});
+   draw();glide(move);
+  }catch(error){if(worker===botSearch){note('Bot interrupted. Retry the move.');const retry=document.createElement('button');retry.textContent='Retry bot';retry.onclick=()=>{note('');scheduleBot();};$('notice').append(retry);}}
+  finally{worker.end();if(worker===botSearch)botSearch=null;}
+ },160);
+}
+document.getElementById('startBot').onclick=startBotGame;
+setInterval(tickBot,125);
+
+const openings=['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6','e4 e5 Nf3 Nc6 Bc4 Nf6','e4 e5 Nf3 Nc6 d4 exd4','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6','e4 e6 d4 d5','e4 c6 d4 d5','e4 d5 exd5 Qxd5','d4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6','d4 d5 Nf3 Nf6 Bf4','d4 Nf6 c4 g6 Nc3 Bg7','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3','Nf3 d5 d4'];
+const grades={Brilliant:['!!','#42d4bf'],Best:['★','#9ad76a'],Excellent:['✓','#ade59c'],Good:['+','#a5ca9d'],Book:['▤','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
+const points={p:1,n:3,b:3,r:5,q:9,k:0};
+function gradeMove(board,move,best,loss,book,score){
+ if(book)return 'Book';
+ if(move.san===best){
+  const offered=board.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&points[reply.captured]-(points[move.captured]||0)>=3);
+  return offered&&score>=-30?'Brilliant':'Best';
+ }
+ return loss<20?'Excellent':loss<55?'Good':loss<100?'Inaccuracy':loss<220?'Mistake':'Blunder';
+}
+function evalText(value){return Math.abs(value)>=9900?(value>0?'White mates':'Black mates'):(value>0?'+':'')+(value/100).toFixed(2);}
+async function analyzeLine(data,progress){
+ const key='r64-analysis-2:'+JSON.stringify(data);
+ try{const cached=JSON.parse(sessionStorage.getItem(key));if(cached?.length===data.moves.length){cached.forEach(progress);return cached;}}catch{}
+ const board=new Chess(data.fen),worker=engine(),rows=[];
+ try{
+  let before=await worker.evaluate(board.fen());
+  for(let i=0;i<data.moves.length;i++){
+   const fen=board.fen(),side=board.turn(),best=uci(new Chess(fen),before.best),move=board.move(data.moves[i]);
+   const after=board.game_over()?{score:board.in_checkmate()?-10000:0}:await worker.evaluate(board.fen());
+   const loss=move.san===best?.san?0:Math.max(0,before.score+after.score);
+   const prefix=data.moves.slice(0,i+1).join(' ');
+   const book=data.fen===new Chess().fen()&&openings.some(line=>(line+' ').startsWith(prefix+' '));
+   const grade=gradeMove(board,move,best?.san,loss,book,-after.score);
+   const sign=side==='w'?1:-1;
+   const row={i,side,fen,move,best,grade,loss,before:sign*before.score,after:-sign*after.score,reply:after.best?uci(new Chess(board.fen()),after.best)?.san:null};
+   rows.push(row);progress(row);before=after;
+  }
+  try{sessionStorage.setItem(key,JSON.stringify(rows));}catch{}
+  return rows;
+ }finally{worker.end();}
+}
+async function summarizePosition(position,color,stamp){
+ const box=$('highlights');box.replaceChildren();
+ const moves=position.history();if(!moves.length)return;
+ const caption=elem('p','Finding your strongest moves…',box,'summaryNote'),tiles=elem('div',null,box,'gradeTiles');
+ const counts={Brilliant:0,Best:0,Excellent:0};
+ try{
+  const rows=await analyzeLine({fen:position.header().FEN||new Chess().fen(),moves},row=>{
+   if(stamp!==announcedResult)return;
+   if((!color||row.side===color)&&Object.hasOwn(counts,row.grade))counts[row.grade]++;
+   tiles.replaceChildren();
+   for(const [name,count] of Object.entries(counts)){const tile=elem('div',null,tiles);tile.style.color=grades[name][1];elem('strong',grades[name][0]+' '+count,tile);elem('small',name,tile);}
+   caption.textContent='Reviewing move '+(row.i+1)+' of '+moves.length;
+  });
+  const swing=rows.reduce((a,b)=>a.loss>b.loss?a:b);
+  caption.textContent=swing.loss>=55?'Take another look at '+swing.move.san+'. Stockfish preferred '+swing.best.san+'.':'Step through the game to compare each move with Stockfish.';
+ }catch{caption.textContent='Open Game Review to retry analysis.';}
+}
+function mountReview(right,place,data,go,position,variation){
+ const report=elem('section',null,null,'coachReport');right.prepend(report);
+ const card=elem('div',null,report,'coachCard'),title=elem('strong','Game Review',card),detail=elem('p','Analyzing the game with Stockfish…',card);
+ const controls=actions(report),rows=[],buttons=[];
+ const bestButton=btn(controls,'Show best move',()=>{
+  const row=rows[position()-1];if(!row?.best)return;variation(row);
+ });
+ const turning=btn(controls,'Key moment',()=>{if(rows.length)go(rows.reduce((a,b)=>a.loss>b.loss?a:b).i+1);});
+ const progress=elem('small','Starting Stockfish…',report);
+ const moves=elem('div',null,report,'gradedMoves');
+ const graph=elem('div',null,report,'evalGraph');
+ data.moves.forEach((san,i)=>buttons.push(btn(moves,(Math.floor(i/2)+1)+(i%2?'… ':'. ')+san,()=>go(i+1))));
+ const bar=elem('div',null,place,'evalRail'),fill=elem('div',null,bar);
+ place.classList.add('reviewBoard');
+ const foot=elem('details',null,report);elem('summary','How Rival64 grades moves',foot);
+ elem('p','Stockfish depth 8. Scores favor White when positive. Book marks a known opening line. Brilliant marks an engine first choice that offers at least three points of material while keeping a playable position. Other grades use the estimated evaluation loss. Mate scores take priority over material.',foot);
+ function paint(){
+  const ply=position(),row=rows[ply-1];
+  buttons.forEach((b,i)=>b.classList.toggle('currentPly',i===ply-1));
+  bestButton.disabled=!row?.best;turning.disabled=!rows.length;
+  const score=row?.after??rows[0]?.before??0;
+  fill.style.height=(50+47*Math.tanh(score/400))+'%';bar.title=evalText(score);
+  if(!row){title.textContent=ply?'Analyzing this move…':'Starting position';detail.textContent=rows.length?'Select a move or jump to the biggest swing.':'Stockfish is working through the moves.';return;}
+  title.textContent=grades[row.grade][0]+' '+row.move.san+' · '+row.grade;
+  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'');
+  const cell=place.querySelector('[aria-label^="'+row.move.to+' "]');if(cell){cell.classList.add('reviewMark');cell.dataset.grade=grades[row.grade][0];cell.style.setProperty('--grade',grades[row.grade][1]);}
+ }
+ analyzeLine(data,row=>{
+  rows.push(row);const [symbol,color]=grades[row.grade],b=buttons[row.i];b.textContent+='  '+symbol+' '+row.grade;b.style.color=color;
+  const point=btn(graph,'',()=>go(row.i+1));point.title=row.move.san+' · '+evalText(row.after);point.setAttribute('aria-label',point.title);
+  point.style.height=(50+47*Math.tanh(row.after/400))+'%';point.style.borderColor=color;
+  progress.textContent=rows.length===data.moves.length?'Review complete · Stockfish 10':rows.length+' / '+data.moves.length+' moves analyzed';
+  paint();
+ }).catch(()=>{progress.textContent='Analysis interrupted. Reload to retry.';});
+ return paint;
+}
+
+
+
+function reviewArrow(place,move){
+ const board=place.querySelector('.miniBoard');
+ board.querySelector('.moveArrow')?.remove();
+ if(!move)return;
+ const center=s=>[(s.charCodeAt(0)-97)*100+50,(8-Number(s[1]))*100+50];
+ const [x,y]=center(move.from),[u,v]=center(move.to);
+ const angle=Math.atan2(v-y,u-x),length=Math.hypot(v-y,u-x);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 800 800');svg.setAttribute('aria-hidden','true');svg.classList.add('moveArrow');
+ const arrow=document.createElementNS(svg.namespaceURI,'path');
+ arrow.setAttribute('transform','translate('+x+' '+y+') rotate('+(angle*180/Math.PI)+')');
+ arrow.setAttribute('d','M12 -8 H'+(length-36)+' V-22 L'+length+' 0 L'+(length-36)+' 22 V8 H12 Z');
+ svg.append(arrow);board.append(svg);
+}
