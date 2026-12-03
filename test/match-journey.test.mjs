@@ -12,7 +12,7 @@ test('custom clocks, reconnect, rematch ratings and club standings',async()=>{
  for(const name of [white,black])await change('users/'+name,()=>({sessions:[],games:[],clubs:[],imported:[]}));
  const cfg={minutes:7,increment:4,queue:true,rated:true};
  await assert.rejects(newRoom({...cfg,increment:-1},white));
- const a=await newRoom(cfg,white),b=await newRoom(cfg,black);assert.equal(a.id,b.id);
+ const a=await newRoom({...cfg,preference:'w'},white),b=await newRoom(cfg,black);assert.equal(a.id,b.id);
  await assert.rejects(roomAction(a.id,'move',{from:'a2',to:'a6',ply:0},a.key,white));
  await roomAction(a.id,'move',{from:'e2',to:'e4',ply:0},a.key,white);
  const before=await roomAction(a.id,null,{},null,black);assert.deepEqual(before.moves,['e4']);

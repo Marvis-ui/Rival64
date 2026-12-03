@@ -46,3 +46,4 @@ html[data-texture=grain] .sq{background-image:repeating-linear-gradient(3deg,tra
 #match .player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:33%;font-size:16px}
 #board .sq:focus-visible{outline:4px solid #ffbf32;outline-offset:-4px;z-index:2}
 #match .heading{flex-wrap:wrap}
+

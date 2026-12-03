@@ -51,7 +51,7 @@ function showTurn(){
   requestAnimationFrame(()=>{if(banner.getBoundingClientRect().top<0)$('match').scrollIntoView({block:'start'});});
  }
  if(pendingMove){
-  const cancel=document.createElement('button');cancel.textContent='Queued '+pendingMove.from+'  '+pendingMove.to+' � Cancel';cancel.onclick=cancelQueuedMove;banner.append(cancel);
+  const cancel=document.createElement('button');cancel.textContent='Queued '+pendingMove.from+' → '+pendingMove.to+' · Cancel';cancel.onclick=cancelQueuedMove;banner.append(cancel);
  }
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&pendingMove)cancelQueuedMove();});
@@ -88,3 +88,6 @@ addEventListener('DOMContentLoaded',()=>{
  board.addEventListener('pointercancel',()=>{reset();selected=null;draw();});
  board.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
 });
+
+
+

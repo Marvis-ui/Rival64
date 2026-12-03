@@ -8,7 +8,7 @@ function remainingBot(color){
 function tickBot(){
  if(playMode!=='bot')return;
  for(const [el,color] of [['topClock',rotated?'w':'b'],['bottomClock',rotated?'b':'w']]){
-  $(el).textContent=botClock?clockText(remainingBot(color)):'8';
+  $(el).textContent=botClock?clockText(remainingBot(color)):'∞';
   $(el).classList.toggle('ticking',botClock?.running===color);
  }
  if(!botClock?.running)return;
@@ -45,7 +45,7 @@ function botPanel(){
  $('mode').classList.toggle('liveBot',active);
  if(!botStarted){$('mode').textContent='Ready to play';$('status').textContent='Choose an opponent and a clock, then press Play.';}
  else if(active){
-  $('mode').textContent='? Live � '+(local.turn()===human?'Your move':'Bot thinking')+(local.in_check()?' � Check':'');
+  $('mode').textContent='● Live · '+(local.turn()===human?'Your move':'Bot thinking')+(local.in_check()?' · Check':'');
   $('status').textContent='Game started. You play '+(human==='w'?'White':'Black')+'. '+(botClock?'The clock is running.':'Untimed game.');
  }else $('status').textContent=flagResult||resultInfo(local,'',human).reason;
  tickBot();
@@ -70,7 +70,7 @@ document.getElementById('startBot').onclick=startBotGame;
 setInterval(tickBot,125);
 
 const openings=['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6','e4 e5 Nf3 Nc6 Bc4 Nf6','e4 e5 Nf3 Nc6 d4 exd4','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6','e4 e6 d4 d5','e4 c6 d4 d5','e4 d5 exd5 Qxd5','d4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6','d4 d5 Nf3 Nf6 Bf4','d4 Nf6 c4 g6 Nc3 Bg7','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3','Nf3 d5 d4'];
-const grades={Brilliant:['!!','#42d4bf'],Great:['!','#68bcff'],Miss:['�','#ff926e'],Best:['?','#9ad76a'],Excellent:['V','#ade59c'],Good:['+','#a5ca9d'],Book:['?','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
+const grades={Brilliant:['!!','#42d4bf'],Great:['!','#68bcff'],Miss:['×','#ff926e'],Best:['★','#9ad76a'],Excellent:['✓','#ade59c'],Good:['+','#a5ca9d'],Book:['▤','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
 const points={p:1,n:3,b:3,r:5,q:9,k:0};
 // Smooth out large engine swings when the outcome is already decisive.
 function expectedScore(cp){return 1/(1+Math.exp(-cp/250));}
@@ -114,7 +114,7 @@ async function analyzeLine(data,progress){
 async function summarizePosition(position,color,stamp){
  const box=$('highlights');box.replaceChildren();
  const moves=position.history();if(!moves.length)return;
- const caption=elem('p','Finding your strongest moves.',box,'summaryNote'),tiles=elem('div',null,box,'gradeTiles');
+ const caption=elem('p','Finding your strongest moves…',box,'summaryNote'),tiles=elem('div',null,box,'gradeTiles');
  const relevant=[];
  try{
   await analyzeLine({fen:position.header().FEN||new Chess().fen(),moves},row=>{
@@ -130,7 +130,7 @@ async function summarizePosition(position,color,stamp){
    elem('strong',grades[grade][0]+' '+count,tile);
    elem('small',grade,tile);
    tile.title='Review '+example.move.san;
-   tile.setAttribute('aria-label',count+' '+grade+' � Review '+example.move.san);
+   tile.setAttribute('aria-label',count+' '+grade+' · Review '+example.move.san);
    tile.onclick=()=>{
     if(!online())rememberFinishedLocal();
     const params=new URLSearchParams({tab:'review',ply:String(example.i+1)});
@@ -167,36 +167,36 @@ function selectHighlights(rows){
 }
 function mountReview(right,place,data,go,position,variation){
  const report=elem('section',null,null,'coachReport');right.prepend(report);
- const card=elem('div',null,report,'coachCard'),title=elem('strong','Game Review',card),detail=elem('p','Analyzing the game with Stockfish.',card);
+ const card=elem('div',null,report,'coachCard'),title=elem('strong','Game Review',card),detail=elem('p','Analyzing the game with Stockfish…',card);
  const controls=actions(report),rows=[],buttons=[];
  const bestButton=btn(controls,'Show best move',()=>{
   const row=rows[position()-1];if(!row?.best)return;variation(row);
  });
  const turning=btn(controls,'Key moment',()=>{if(rows.length)go(rows.reduce((a,b)=>a.loss>b.loss?a:b).i+1);});
- const progress=elem('small','Starting Stockfish.',report);
+ const progress=elem('small','Starting Stockfish…',report);
  const moves=elem('div',null,report,'gradedMoves');
  const graph=elem('div',null,report,'evalGraph');
- data.moves.forEach((san,i)=>buttons.push(btn(moves,(Math.floor(i/2)+1)+(i%2?'. ':'. ')+san,()=>go(i+1))));
+ data.moves.forEach((san,i)=>buttons.push(btn(moves,(Math.floor(i/2)+1)+(i%2?'… ':'. ')+san,()=>go(i+1))));
  const bar=elem('div',null,place,'evalRail'),fill=elem('div',null,bar);
  place.classList.add('reviewBoard');
  const foot=elem('details',null,report);elem('summary','How Rival64 grades moves',foot);
- elem('p','Stockfish depth 8. Scores favor White when positive. Book marks a line in our opening list. Brilliant recognizes a strong material offer. Great rewards a critical recovery or conversion. Miss flags a lost winning chance after an opponent's error. Rival64 estimates the impact of other moves from the evaluation swing without adjusting for player rating.',foot);
+ elem('p','Stockfish depth 8. Scores favor White when positive. Book marks a line in our opening list. Brilliant recognizes a strong material offer. Great rewards a critical recovery or conversion. Miss flags a lost winning chance after an opponent’s error. Rival64 estimates the impact of other moves from the evaluation swing without adjusting for player rating.',foot);
  function paint(){
   const ply=position(),row=rows[ply-1];
   buttons.forEach((b,i)=>b.classList.toggle('currentPly',i===ply-1));
   bestButton.disabled=!row?.best;turning.disabled=!rows.length;
   const score=row?.after??rows[0]?.before??0;
   fill.style.height=(50+47*Math.tanh(score/400))+'%';bar.title=evalText(score);
-  if(!row){title.textContent=ply?'Analyzing this move.':'Starting position';detail.textContent=rows.length?'Select a move or jump to the biggest swing.':'Stockfish is working through the moves.';return;}
-  title.textContent=grades[row.grade][0]+' '+row.move.san+' � '+row.grade;
-  detail.textContent='White evaluation '+evalText(row.before)+'  '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'');
+  if(!row){title.textContent=ply?'Analyzing this move…':'Starting position';detail.textContent=rows.length?'Select a move or jump to the biggest swing.':'Stockfish is working through the moves.';return;}
+  title.textContent=grades[row.grade][0]+' '+row.move.san+' · '+row.grade;
+  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'');
   const cell=place.querySelector('[aria-label^="'+row.move.to+' "]');if(cell){cell.classList.add('reviewMark');cell.dataset.grade=grades[row.grade][0];cell.style.setProperty('--grade',grades[row.grade][1]);}
  }
  analyzeLine(data,row=>{
   rows.push(row);const [symbol,color]=grades[row.grade],b=buttons[row.i];b.textContent+='  '+symbol+' '+row.grade;b.style.color=color;
-  const point=btn(graph,'',()=>go(row.i+1));point.title=row.move.san+' � '+evalText(row.after);point.setAttribute('aria-label',point.title);
+  const point=btn(graph,'',()=>go(row.i+1));point.title=row.move.san+' · '+evalText(row.after);point.setAttribute('aria-label',point.title);
   point.style.height=(50+47*Math.tanh(row.after/400))+'%';point.style.borderColor=color;
-  progress.textContent=rows.length===data.moves.length?'Review complete � Stockfish 10':rows.length+' / '+data.moves.length+' moves analyzed';
+  progress.textContent=rows.length===data.moves.length?'Review complete · Stockfish 10':rows.length+' / '+data.moves.length+' moves analyzed';
   paint();
  }).catch(()=>{progress.textContent='Analysis interrupted. Reload to retry.';});
  return paint;
@@ -218,3 +218,4 @@ function reviewArrow(place,move){
  arrow.setAttribute('d','M12 -8 H'+(length-36)+' V-22 L'+length+' 0 L'+(length-36)+' 22 V8 H12 Z');
  svg.append(arrow);board.append(svg);
 }
+
