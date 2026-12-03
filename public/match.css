@@ -40,3 +40,9 @@ html[data-texture=grain] .sq{background-image:repeating-linear-gradient(3deg,tra
 #boardPrefs [data-panel=Gameplay] p{color:#c1cdca;font-size:14px}
 
 .startFlash{position:fixed;top:42%;left:50%;transform:translateX(-50%);background:#142d25;color:white;padding:16px 26px;border:2px solid #76dfac;border-radius:14px;font:bold 22px system-ui;white-space:nowrap;z-index:50;pointer-events:none;box-shadow:0 6px 24px #0007}
+
+#match.focused .layout>:not(.arena){display:none}
+#match.focused .layout{display:block;max-width:min(100%,max(290px,calc(100dvh - 210px)));margin:auto}
+#match .player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:33%;font-size:16px}
+#board .sq:focus-visible{outline:4px solid #ffbf32;outline-offset:-4px;z-index:2}
+#match .heading{flex-wrap:wrap}

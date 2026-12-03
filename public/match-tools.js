@@ -7,7 +7,7 @@ function rememberFinishedLocal(){
  localStorage.setItem('r64-finished',JSON.stringify(games));
 }
 function playerSide(){
- return game?game.color:playMode==='bot'?(local.header().FEN?.split(' ')[1]||'w'):local.turn();
+ return game?game.color:playMode==='bot'?(botColor):local.turn();
 }
 function canQueue(){
  if(!$('premoves').checked||review!==null)return false;
@@ -42,8 +42,7 @@ function showTurn(){
  const stamp=game?.id||localKey;
  const first=stamp!==announcedMatch;
  const moves=game?.moves.length??local.history().length;
- banner.textContent=(!moves?'Game started':'Live')+' · '+side+' to move'+(mine===turn&&playMode!=='pass'?' · Your turn':'')+(displayed.in_check()?' · Check':'');
- banner.dataset.turn=turn;
+ banner.replaceChildren();banner.hidden=!pendingMove;
  if(first){
   announcedMatch=stamp;
   if(!moves){document.querySelector('.startFlash')?.remove();const flash=document.createElement('div');flash.className='startFlash';flash.setAttribute('aria-hidden','true');flash.textContent='Game started';document.body.append(flash);setTimeout(()=>flash.remove(),1400);}
@@ -52,7 +51,7 @@ function showTurn(){
   requestAnimationFrame(()=>{if(banner.getBoundingClientRect().top<0)$('match').scrollIntoView({block:'start'});});
  }
  if(pendingMove){
-  const cancel=document.createElement('button');cancel.textContent='Queued '+pendingMove.from+' → '+pendingMove.to+' · Cancel';cancel.onclick=cancelQueuedMove;banner.append(cancel);
+  const cancel=document.createElement('button');cancel.textContent='Queued '+pendingMove.from+'  '+pendingMove.to+' � Cancel';cancel.onclick=cancelQueuedMove;banner.append(cancel);
  }
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&pendingMove)cancelQueuedMove();});
@@ -89,5 +88,3 @@ addEventListener('DOMContentLoaded',()=>{
  board.addEventListener('pointercancel',()=>{reset();selected=null;draw();});
  board.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
 });
-
-
