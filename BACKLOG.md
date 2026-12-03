@@ -1,10 +1,9 @@
 # Rival64 product backlog
 
 ## Faster play
-- Queue several premoves, show their order and cancel a sequence from any step.
-- Add optional automatic queen promotion, draw offers, abort rules and a visible reconnect countdown.
+- Add a visible reconnect countdown and test queued moves across reconnects.
 - Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
-- Add captured pieces, material balance, keyboard navigation and a distraction-free board.
+- Extend arrow-key board navigation to the review and puzzle boards.
 
 ## Review and training
 - Compare alternative engine lines to identify only moves and verify sacrifices before awarding Brilliant.
@@ -23,3 +22,14 @@
 - Sync board preferences and training progress across signed-in devices.
 - Verify Google sign-in and touch controls on physical Android devices.
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
+
+## Implemented in the match update
+- Auto color assignment, optional strict matchmaking colors and bot side selection.
+- Ordered premoves with cancellation, optional auto-queen, draw offers and early aborts.
+- Captures, material balance, arrow keys and a board focus view.
+
+## Product experiments
+- Opening lab. Choose a defense, play both sides from the same position, then compare the first decision that changed the evaluation.
+- One week later. Replay a missed tactic without hints and measure whether the player recognizes it in a different move order.
+- Club classroom. Let a host pause a shared position, collect private candidate moves and reveal the group's choices together.
+- Track improvement by successful retries after seven days, time spent finding a move and repeated errors per opening.
