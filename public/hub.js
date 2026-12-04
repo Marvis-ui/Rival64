@@ -118,6 +118,24 @@ async function accountScreen(){
  for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
  link(clubs,'Browse my clubs','/?tab=clubs');
  btn(settings,'Board & pieces',()=>$('preferences').click());logout(settings);
+ const cases=elem('section',null,settings);
+ async function showCases(body){
+  const data=await call(body?'case-update':'cases',body||{});cases.replaceChildren();
+  elem('h3',data.staff?'Moderation queue':'My reports and appeals',cases);
+  if(!data.items.length)elem('p','No cases yet.',cases);
+  for(const x of data.items){
+   const box=elem('article',null,cases,'hubpanel');
+   link(box,x.reason+' · '+x.status,'/?game='+x.room);
+   if(x.subject)elem('p','Reported player · '+x.subject,box);
+   if(x.message)elem('p',x.message,box);
+   if(x.history)for(const step of x.history)elem('small',step.status+' · '+step.message,box);
+   if(x.review||x.appeal){
+    const reason=input(box,'Reason shared with both players','textarea');
+    for(const status of x.review?['Upheld','Dismissed']:['Appealed'])btn(box,({Upheld:'Uphold report',Dismissed:'Dismiss report',Appealed:'Submit appeal'})[status],()=>showCases({id:x.id,status,message:reason.value}));
+   }
+  }
+ }
+ btn(settings,'Reports and appeals',()=>showCases());
  const controlsByKey={};
  for(const [key,title] of Object.entries({listed:'Include me in partial username searches',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
   const l=elem('label',null,settings),box=elem('input',null,l);box.type='checkbox';box.checked=!!a.visibility?.[key];l.append(' '+title);controlsByKey[key]=box;
@@ -337,6 +355,22 @@ async function puzzleScreen(survival=false,race=false){
   const box=hub.querySelector('.trainingProgress');if(!box||!progress)return;
   box.replaceChildren();elem('strong','Your puzzle rating · '+progress.rating,box);
   elem('p','Hints and wrong moves count as misses. Skips, races and retries are unrated.',box);
+  const recent=progress.recent||[];
+  if(recent.length){
+   const week=recent.filter(x=>Date.now()-x.time<604800000);
+   elem('h3','Last 7 days',box);
+   elem('small','Based on your latest 100 rated attempts',box);
+   if(week.length){
+    const wins=week.filter(x=>x.solved),times=wins.map(x=>x.seconds).sort((a,b)=>a-b);
+    elem('p',wins.length+'/'+week.length+' first try · '+Math.round(100*wins.length/week.length)+'%',box);
+    if(times.length)elem('p','Median solve time · '+((times[Math.floor(times.length/2)]+times[Math.floor((times.length-1)/2)])/2)+'s',box);
+    for(const band of [...new Set(week.map(x=>Math.floor(x.rating/200)*200))].sort((a,b)=>a-b)){
+     const rows=week.filter(x=>x.rating>=band&&x.rating<band+200);
+     elem('div',band+'–'+(band+199)+' · '+rows.filter(x=>x.solved).length+'/'+rows.length+' correct',box);
+    }
+   }else elem('p','No rated attempts this week.',box);
+  }
+  elem('h3','All-time themes',box);
   for(const [theme,t] of Object.entries(progress.themes))elem('div',theme+' · '+t.solved+' / '+t.attempts+' solved first try',box);
  }
  function syncTraining(changes={},result){
@@ -389,13 +423,13 @@ async function puzzleScreen(survival=false,race=false){
   if(!race&&!survival){mode('Puzzle battle','Challenge a friend on the same positions',createBattle);mode('Opening lab','Practice either side against Stockfish',()=>location.href='/?tab=review&opening=1');mode('Download offline pack','50 standalone puzzles · Unrated',downloadPack);}
   else modes.hidden=true;
   if(owner.name&&!race&&!survival){const record=elem('details',null,right,'trainingRecord');elem('summary','My training stats',record);elem('section',null,record,'trainingProgress');paintProgress();}
-  let rated=false;
+  const startedAt=performance.now();let rated=false;
   function recordAttempt(solved){
    if(rated||!owner.name||practicing||race||survival||!Number(rating))return;
    rated=true;
    const line=new Chess(fen),moves=sequence.map(u=>uci(line,u)).slice(1).filter((_,i)=>i%2===0);
    const theme=moves.some(m=>m?.san.endsWith('#'))?'Mate':moves.some(m=>m?.promotion)?'Promotion':moves.some(m=>m?.san.endsWith('+'))?'Check':moves.some(m=>m?.captured)?'Capture':'Other';
-   syncTraining({},{id,rating:Number(rating),solved,theme});
+   syncTraining({},{id,rating:Number(rating),solved,theme,seconds:(performance.now()-startedAt)/1000});
   }
   const score=()=>{total.textContent=String(run);progressBar.value=Math.floor(i/2);hint.disabled=over;stats.textContent=survival?'♥ '.repeat(lives)+' · '+lives+' lives left':over?'Combination complete':'Move '+Math.ceil(i/2)+' of '+progressBar.max;};score();
   if(race){

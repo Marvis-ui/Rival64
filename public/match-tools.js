@@ -11,9 +11,10 @@ function rememberFinishedLocal(){
 function playerSide(){
  return game?game.color:playMode==='bot'?(botColor):local.turn();
 }
+let sendingMove=null;
 function canQueue(){
  if(!$('premoves').checked||review!==null)return false;
- return game?game.phase==='playing'&&!!game.color&&game.color!==game.turn:
+ return game?game.phase==='playing'&&!!game.color&&(game.color!==game.turn||!!sendingMove):
   playMode==='bot'&&botStarted&&!finishedLocal()&&playerSide()!==local.turn();
 }
 function cancelQueuedMove(){pendingMove=null;selected=null;draw();}
@@ -22,7 +23,7 @@ function queuedMoves(){
 }
 function projectedPiece(square){
  let piece=displayed.get(square);
- for(const m of queuedMoves()){
+ for(const m of sendingMove?[sendingMove,...queuedMoves()]:queuedMoves()){
   if(m.type==='k'&&m.from[0]==='e'&&['c','g'].includes(m.to[0])&&m.from[1]===m.to[1]){
    const short=m.to[0]==='g',rank=m.from[1];
    if(square===(short?'h':'a')+rank)piece=null;
@@ -121,7 +122,7 @@ addEventListener('DOMContentLoaded',()=>{
  const board=$('board');board.addEventListener('contextmenu',e=>{if(pendingMove){e.preventDefault();cancelQueuedMove();}});let drag=null,suppress=false;
  function reset(){drag?.ghost?.remove();drag=null;}
  board.addEventListener('pointerdown',e=>{
-   const cell=e.target.closest('[data-square]');if(!cell||e.button!==0||review!==null)return;
+   suppress=false;const cell=e.target.closest('[data-square]');if(!cell||e.button!==0||review!==null)return;
    const square=cell.dataset.square,piece=canQueue()?projectedPiece(square):displayed.get(square);
    if(!piece||piece.color!==playerSide()||piece.color!==displayed.turn()&&!canQueue()||game&&game.phase!=='playing')return;
    reset();suppress=false;drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,square,cell};
@@ -137,6 +138,10 @@ addEventListener('DOMContentLoaded',()=>{
    drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
  });
  board.addEventListener('pointerup',e=>{
+   if(canQueue()&&!drag?.ghost&&e.button===0){
+     const cell=e.target.closest('[data-square]');
+     if(cell){reset();suppress=true;choose(cell.dataset.square);return;}
+   }
    if(!drag||drag.pointer!==e.pointerId)return;
    if(drag.ghost){const square=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board [data-square]')?.dataset.square;
      suppress=true;setTimeout(()=>{suppress=false;},0);
@@ -145,7 +150,7 @@ addEventListener('DOMContentLoaded',()=>{
  });
  board.addEventListener('pointerleave',()=>{if(!drag?.ghost)reset();});
  board.addEventListener('pointercancel',()=>{reset();selected=null;draw();});
- board.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();}},true);
+ board.addEventListener('click',e=>{if(suppress&&e.detail){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
 });
 
 

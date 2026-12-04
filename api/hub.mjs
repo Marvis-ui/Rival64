@@ -126,12 +126,15 @@ export default wrapper(async(req,res,b)=>{
     const expected=1/(1+10**((r.rating-data.rating)/400));
     data.rating=Math.max(100,data.rating+Math.round(32*((r.solved?1:0)-expected)));
     data.results[r.id]={solved:!!r.solved};
+    if(Number.isFinite(r.seconds)&&r.seconds>=0&&r.seconds<86400){
+     data.recent??=[];data.recent.unshift({time:Date.now(),seconds:Math.round(r.seconds),solved:!!r.solved,rating:r.rating});data.recent.length=Math.min(100,data.recent.length);
+    }
     const theme=['Mate','Promotion','Capture','Check'].includes(r.theme)?r.theme:'Other';
     const t=data.themes[theme]??={attempts:0,solved:0};t.attempts++;if(r.solved)t.solved++;dirty=true;
    }
    if(dirty)return data;
   });
-  return {rating:state?.rating||1200,retries:state?.retries||{},themes:state?.themes||{}};
+  return {recent:state?.recent||[],rating:state?.rating||1200,retries:state?.retries||{},themes:state?.themes||{}};
  }
  if(action==='username')return setUsername(name,b.username);
  if(action==='next-puzzle')return name?reservePuzzle(name,b.choices):{guest:true};
@@ -154,9 +157,37 @@ export default wrapper(async(req,res,b)=>{
  if(action==='google-login')return googleLogin(req,res,b,name);
  if(action==='profile')return {...await profile(name),visibility:name?(await read('visibility/'+name))?.value||{}:{},googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
+ if(action==='cases'||action==='case-update'){
+  if(!name)fail('Sign in first.',401);
+  const staff=(process.env.RIVAL64_MODERATORS||'').split(',').map(x=>x.trim()).includes(name);
+  const key='moderation/cases';
+  if(action==='case-update')await change(key,rows=>{
+   const item=rows?.find(x=>x.id===b.id);
+   if(!item)fail('Case unavailable.',404);
+   const message=String(b.message||'').trim().slice(0,600);
+   if(!message)fail('Add a reason.');
+   if(b.status==='Appealed'){
+    if(![item.from,item.subject].includes(name)||!['Dismissed','Upheld'].includes(item.status)||item.appealed)fail('Appeal unavailable.',403);
+    item.appealed=true;
+   }else if(!staff||[item.from,item.subject].includes(name)||!['Dismissed','Upheld'].includes(b.status)||!['Open','Appealed'].includes(item.status))fail('Review unavailable.',403);
+   item.status=b.status;item.message=message;
+   (item.history??=[]).push({by:name,status:b.status,message,time:Date.now()});return rows;
+  });
+  const rows=(await read(key))?.value||[];
+  return {staff,items:rows.filter(x=>staff||x.from===name||x.subject===name&&x.status!=='Open').map(x=>({
+   id:x.id,room:x.room,reason:x.reason,status:x.status,message:x.message,
+   review:staff&&![x.from,x.subject].includes(name)&&['Open','Appealed'].includes(x.status),
+   appeal:[x.from,x.subject].includes(name)&&!x.appealed&&['Dismissed','Upheld'].includes(x.status),
+   ...(staff?{subject:x.subject,history:x.history}: {})
+  }))};
+ }
  if(action==='report'){
   if(!name||!gameId(b.id)||!['Fair play','Abuse','Game issue'].includes(b.reason))fail('Sign in and select a reason.');
   const room=(await read(roomKey(b.id)))?.value;if(!room||![room.names?.b,room.names?.w].includes(name))fail('You must have played in this match.',403);
+  await change('moderation/cases',rows=>{
+   rows??=[];if(rows.some(x=>x.room===b.id&&x.from===name))return rows;
+   rows.unshift({id:uuid(),room:b.id,from:name,subject:room.names.w===name?room.names.b:room.names.w,reason:b.reason,time:Date.now(),status:'Open'});return rows;
+  });
   await change('reports/'+b.id+'-'+name,()=>({room:b.id,from:name,reason:b.reason,time:Date.now()}));return {};
  }
  if(action==='practice'){

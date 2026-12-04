@@ -1,5 +1,10 @@
 # Rival64 changes
 
+## Faster input, reports and training
+- Register premoves on pointer release and during online acknowledgement. Poll faster while queued.
+- Review new reports, record decisions and accept one appeal. Reviewer access requires RIVAL64_MODERATORS. Decisions do not automatically penalize players.
+- Show seven-day accuracy, median solve time and difficulty breakdown for up to 100 newly timed rated attempts.
+
 ## Recaptures and clubs
 - Queue recaptures on friendly squares. Declined sacrifices invalidate the dependent line.
 - Larger desktop puzzle boards.

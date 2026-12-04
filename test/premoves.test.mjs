@@ -43,3 +43,13 @@ for(const takes of [true,false])test('conditional recapture, opponent takes = '+
  assert.equal(c.queuedMoves().length,takes?1:0);
  assert.equal(c.local.turn(),takes?'b':'w');
 });
+
+test('accept three replies while the previous online move awaits acknowledgement',async()=>{
+ const c=setup();c.local.undo();
+ c.game={id:'delayed',phase:'playing',color:'w',turn:'w',moves:[]};
+ vm.runInNewContext("sendingMove={from:'e2',to:'e4',type:'p'}",c);
+ assert.ok(c.canQueue());
+ for(const s of ['e4','e5','g1','f3','b1','c3'])await c.queuePremove(s);
+ assert.equal(c.queuedMoves().length,3);
+ assert.equal(c.projectedPiece('e5').type,'p');
+});

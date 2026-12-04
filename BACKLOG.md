@@ -15,10 +15,18 @@
 ## Community
 - Platform-wide spectator directory. Verify tournament board refresh with multiple live games.
 - Add series-wide standings and scheduled reminders for weekly editions.
-- Moderation queue, appeals, fair-play decisions and broader blocking and notification controls.
+- Assign trusted reviewers with RIVAL64_MODERATORS (comma-separated internal account names). Migrate historical reports, add enforcement and independent appeal review, extend blocking and notifications.
 
 ## Cross-device checks
 - Verify Google sign-in and touch on physical Android devices.
 - Audit announcements and contrast throughout the app.
+
+## Priorities for competing with Chess.com
+1. Measure tap-to-highlight and opponent-move delivery at the 95th percentile on real phones.
+2. Keep unlimited review free. Explain threats and show a playable refutation for each mistake.
+3. Turn repeated opening errors into weekly personal drills and track recall.
+4. Show queue estimates, reconnect quality and transparent fair-play outcomes.
+5. Add live club broadcasts with commentary, season rankings and scheduled invites.
+6. Offer portable annotated PGN exports and accessible guided lessons.
 
 See [completed changes](CHANGELOG.md).
