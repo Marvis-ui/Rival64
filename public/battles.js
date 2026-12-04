@@ -90,6 +90,26 @@ function openingLab(){
   },side.value==='Black');feedback.textContent='';ready=reply();
  }
  const feedback=elem('p','',right);opening.onchange=side.onchange=reset;
+ const lesson=elem('details',null,right);elem('summary','Learn this opening move by move',lesson);
+ const lessonBody=elem('div',null,lesson);
+ function teach(){
+  lessonBody.replaceChildren();
+  const moves=lines[opening.value].split(' '),board=new Chess();
+  const msg=elem('p','',lessonBody);msg.role='status';
+  const paint=mini(lessonBody,board,m=>{
+   const expected=moves[board.history().length];
+   if(!expected)return;
+   if(m.san!==expected){msg.textContent='That move leaves this line. Try again or reveal the next move.';return;}
+   board.move(m);advance();
+  },side.value==='Black');
+  function advance(){
+   if(board.turn()!==side.value[0].toLowerCase()&&moves[board.history().length])board.move(moves[board.history().length]);
+   paint();msg.textContent=board.history().join(' ')+' · '+(moves[board.history().length]?'Your move':'Line complete');
+  }
+  btn(lessonBody,'Reveal next move',()=>msg.textContent=moves[board.history().length]||'Line complete');
+  btn(lessonBody,'Repeat lesson',teach);advance();
+ }
+ opening.onchange=side.onchange=()=>{reset();teach();};teach();
  btn(right,'Restart line',reset);btn(right,'Review this line',()=>{version++;worker.end();return reviewGame(c.pgn());});
  btn(right,'Invite to classroom',()=>startClass(c));reset();
 }

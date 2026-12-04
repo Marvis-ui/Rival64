@@ -30,3 +30,7 @@
 6. Offer portable annotated PGN exports and accessible guided lessons.
 
 See [completed changes](CHANGELOG.md).
+
+## Mobile release
+- Build and test SwiftUI on macOS, configure Apple signing and distribute via TestFlight. Replace browser gameplay with native boards on both platforms. Test account continuity and accessibility.
+- Extend opening lessons into branching explanations and track repeated errors across games.

@@ -1,5 +1,10 @@
 # Rival64 changes
 
+## Mobile and practice
+- Faster opponent polling, bounded requests and immediate reconnect checks on return.
+- Engine reply explanations, side-specific mistake drills and guided opening lines.
+- Android download and iPhone home-screen instructions. Experimental SwiftUI companion source with offline clock, pending Apple build and signing.
+
 ## Faster input, reports and training
 - Register premoves on pointer release and during online acknowledgement. Poll faster while queued.
 - Review new reports, record decisions and accept one appeal. Reviewer access requires RIVAL64_MODERATORS. Decisions do not automatically penalize players.

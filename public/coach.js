@@ -234,10 +234,37 @@ function selectHighlights(rows){
  for(const group of values.sort((a,b)=>b.count-a.count))pick(group);
  return picked;
 }
+function explainLine(row){
+ const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+ function describe(m){
+  if(!m)return '';
+  if(m.san.startsWith('O-O'))return 'castles '+(m.san.startsWith('O-O-O')?'queenside':'kingside');
+  return 'moves the '+names[m.piece]+' from '+m.from+' to '+m.to+(m.captured?', taking a '+names[m.captured]:'')+(m.promotion?', promoting to a '+names[m.promotion]:'')+(m.san.includes('#')?' with checkmate':m.san.includes('+')?' with check':'');
+ }
+ const board=new Chess(row.fen);board.move(row.move.san);
+ const reply=row.reply?board.move(row.reply):null;
+ return (row.best?'The engine '+describe(row.best)+'. ':'')+(reply?'After '+row.move.san+', the opponent '+describe(reply)+' with '+reply.san+'. ':'')+(row.loss>=.05?'Try this position again before revealing the answer.':'');
+}
 function mountReview(right,place,data,go,position,variation){
  const report=elem('section',null,null,'coachReport');right.prepend(report);
  const card=elem('div',null,report,'coachCard'),title=elem('strong','Game Review',card),detail=elem('p','Analyzing the game with Stockfish…',card);
  const controls=actions(report),rows=[],buttons=[];
+ const practice=elem('section',null,report);
+ const side=select(practice,'Train',['White','Black']);
+ const drill=elem('div',null,practice);
+ btn(practice,'Retry biggest mistake',()=>{
+  const row=rows.filter(x=>x.best&&x.side===side.value[0].toLowerCase()&&x.move.san!==x.best.san).sort((a,b)=>b.loss-a.loss)[0];
+  drill.replaceChildren();
+  if(!row){elem('p','No alternative found in the moves analyzed so far.',drill);return;}
+  const msg=elem('p','Find the engine move for '+side.value+'.',drill);msg.role='status';
+  const board=new Chess(row.fen);
+  const paint=mini(drill,board,m=>{
+   if(m.san!==row.best.san){msg.textContent=m.san+' is legal. Try another move.';return;}
+   board.move(m);paint();msg.textContent='Correct! '+m.san+'. '+explainLine(row);
+  },row.side==='b');
+  btn(drill,'Reveal answer',()=>msg.textContent=row.best.san+' · '+explainLine(row));
+  btn(drill,'Save to my puzzles',async()=>{await call('practice',{fen:row.fen,san:row.best.san});noticeHub('Saved to My game puzzles.');});
+ });
  const bestButton=btn(controls,'Show best move',()=>{
   const row=rows[position()-1];if(!row?.best)return;variation(row);
  });
@@ -258,7 +285,7 @@ function mountReview(right,place,data,go,position,variation){
   fill.style.height=(50+47*Math.tanh(score/400))+'%';bar.title=evalText(score);
   if(!row){title.textContent=ply?'Analyzing this move…':'Starting position';detail.textContent=rows.length?'Select a move or jump to the biggest swing.':'Stockfish is working through the moves.';return;}
   title.textContent=grades[row.grade][0]+' '+row.move.san+' · '+row.grade;
-  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'')+(row.alternative||'');
+  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'')+(row.alternative||'')+' '+explainLine(row);
   const cell=place.querySelector('[aria-label^="'+row.move.to+' "]');if(cell){cell.classList.add('reviewMark');cell.dataset.grade=grades[row.grade][0];cell.style.setProperty('--grade',grades[row.grade][1]);}
  }
  analyzeLine(data,row=>{
