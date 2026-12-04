@@ -17,9 +17,9 @@ struct Home: View {
         TabView {
             NavigationStack {
                 List {
-                    ForEach(["Play","Puzzles","Game review","Clubs","Account"], id: \.self) { label in
+                    ForEach(["Play","Puzzles","Learn","Game review","Clubs","Account"], id: \.self) { label in
                         Button(label) {
-                            route = ["Puzzles":"?tab=puzzles","Game review":"?tab=review","Clubs":"?tab=clubs","Account":"?tab=profile"][label] ?? ""
+                            route = ["Puzzles":"?tab=puzzles","Learn":"?tab=learn","Game review":"?tab=review","Clubs":"?tab=clubs","Account":"?tab=profile"][label] ?? ""
                             showing = true
                         }
                     }

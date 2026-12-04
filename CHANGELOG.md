@@ -1,5 +1,9 @@
 # Rival64 changes
 
+## Learn and puzzle layout
+- Dedicated Learn navigation for opening lessons, practice and classroom links.
+- Puzzle board scales with desktop viewport height. Puzzle modes contain only puzzle activities.
+
 ## Mobile and practice
 - Faster opponent polling, bounded requests and immediate reconnect checks on return.
 - Engine reply explanations, side-specific mistake drills and guided opening lines.

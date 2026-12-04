@@ -35,7 +35,7 @@ async function battleScreen(id){
  syncTimer=setInterval(()=>refresh(),2000);await refresh();
 }
 async function startClass(c){
- const r=await call('class-new',{fen:c.fen()});location.href='/?tab=review&class='+r.id;
+ const r=await call('class-new',{fen:c.fen()});location.href='/?tab=learn&class='+r.id;
 }
 async function classroom(id){
  show('Position classroom');
@@ -62,7 +62,7 @@ async function classroom(id){
  syncTimer=setInterval(()=>refresh().catch(e=>noticeHub(e.message)),3000);await refresh();
 }
 function openingLab(){
- show('Opening lab');
+ show(query.get('opening')==='lesson'?'Opening lessons':'Opening lab');link(hub,'‹ All lessons','/?tab=learn');
  const lines={'Sicilian Defense':'e4 c5','French Defense':'e4 e6','Caro-Kann':'e4 c6','Queen’s Gambit':'d4 d5 c4','Italian Game':'e4 e5 Nf3 Nc6 Bc4','Ruy Lopez':'e4 e5 Nf3 Nc6 Bb5','King’s Indian':'d4 Nf6 c4 g6','London System':'d4 d5 Bf4'};
  const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Practice an opening',wrap);
  const opening=select(right,'Opening',Object.keys(lines)),side=select(right,'Play as',['White','Black']),status=elem('p','',right),history=elem('p','',right);
@@ -79,6 +79,7 @@ function openingLab(){
  }
  let ready;
  function reset(){
+  if(query.get('opening')==='lesson')return;
   version++;worker?.end();worker=engine();c=new Chess();for(const m of lines[opening.value].split(' '))c.move(m);
   left.replaceChildren();const stamp=version;
   paint=mini(left,c,async m=>{
@@ -91,10 +92,20 @@ function openingLab(){
  }
  const feedback=elem('p','',right);opening.onchange=side.onchange=reset;
  const lesson=elem('details',null,right);elem('summary','Learn this opening move by move',lesson);
+ if(query.get('opening')==='lesson'){
+  lesson.open=true;left.before(lesson);left.hidden=true;
+  elem('p','Play the moves shown by this opening. Switch sides to practice the response.',lesson);
+  link(lesson,'Play against Stockfish →','/?tab=learn&opening=play');
+  const controls=document.createElement('div');lesson.append(controls);
+  controls.append(opening.parentElement,side.parentElement);
+  right.hidden=true;lesson.className='hubpanel guidedLesson';
+ }
  const lessonBody=elem('div',null,lesson);
  function teach(){
   lessonBody.replaceChildren();
   const moves=lines[opening.value].split(' '),board=new Chess();
+  const goals={'Sicilian Defense':'Black challenges d4 from the flank with the c-pawn.','French Defense':'Black prepares a central pawn push to d5.','Caro-Kann':'The c6 pawn supports d5 and leaves the light-squared bishop free.','Queen’s Gambit':'White offers the c-pawn to challenge Black’s central d5 pawn.','Italian Game':'The bishop on c4 points directly at f7.','Ruy Lopez':'White puts pressure on the knight defending e5.','King’s Indian':'Black prepares to develop the bishop on g7.','London System':'White develops the dark-squared bishop before closing the diagonal with e3.'};
+  elem('p',goals[opening.value],lessonBody);
   const msg=elem('p','',lessonBody);msg.role='status';
   const paint=mini(lessonBody,board,m=>{
    const expected=moves[board.history().length];
@@ -102,8 +113,10 @@ function openingLab(){
    if(m.san!==expected){msg.textContent='That move leaves this line. Try again or reveal the next move.';return;}
    board.move(m);advance();
   },side.value==='Black');
+  const branches=elem('div',null,lessonBody);
   function advance(){
    if(board.turn()!==side.value[0].toLowerCase()&&moves[board.history().length])board.move(moves[board.history().length]);
+   branches.replaceChildren();const prefix=board.history().join(' ');const related=Object.entries(lines).filter(([name,line])=>name!==opening.value&&(!prefix||line.startsWith(prefix+' ')));if(related.length){elem('small','Other lines from here',branches);for(const [name] of related)btn(branches,name,()=>{opening.value=name;opening.onchange();});}
    paint();msg.textContent=board.history().join(' ')+' · '+(moves[board.history().length]?'Your move':'Line complete');
   }
   btn(lessonBody,'Reveal next move',()=>msg.textContent=moves[board.history().length]||'Line complete');
@@ -111,7 +124,7 @@ function openingLab(){
  }
  opening.onchange=side.onchange=()=>{reset();teach();};teach();
  btn(right,'Restart line',reset);btn(right,'Review this line',()=>{version++;worker.end();return reviewGame(c.pgn());});
- btn(right,'Invite to classroom',()=>startClass(c));reset();
+ if(query.has('group'))elem('p','Choose your position and select Invite to classroom to create a shareable room.',right);btn(right,'Invite to classroom',()=>startClass(c));reset();
 }
 
 async function downloadPack(){

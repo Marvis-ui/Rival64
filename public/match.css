@@ -173,3 +173,29 @@ main>section:not([hidden]){margin-bottom:28px}
  #hub .spread:has(.puzzleTurn){grid-template-columns:minmax(0,2.25fr) minmax(290px,1fr)}
  #hub .spread:has(.puzzleTurn)>.hubpanel:first-child{padding:12px}
 }
+
+#hub:has(.puzzleTurn){--boardSize:clamp(300px,calc(100dvh - 194px),736px);max-width:calc(var(--boardSize) + 406px)}
+#hub .spread:has(.puzzleTurn)>.hubpanel:first-child{padding:9px;min-width:0}
+@media(min-width:801px){
+ #hub .spread:has(.puzzleTurn){grid-template-columns:minmax(0,calc(var(--boardSize) + 20px)) minmax(260px,360px)}
+}
+@media(max-width:800px){#hub .spread:has(.puzzleTurn){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:490px){
+ .rail .top{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .rail .top .brand{grid-column:1/6}
+ .rail .top #preferences{grid-column:6}
+ .rail .top>a:not(.brand),.rail .top>button.section{font-size:10px!important;text-align:center;min-width:0}
+}
+.learnHero,.learnGrid>a{border:1px solid #ffffff20;border-radius:15px;padding:clamp(18px,3vw,34px)}
+.learnHero{background:linear-gradient(115deg,#233c36,#202428);position:relative;overflow:hidden}
+.learnHero:after{content:'♞';position:absolute;right:4%;top:-50px;font-size:260px;color:#ffffff0b;pointer-events:none}
+.learnHero small,.learnGrid small{color:#ffb08a;letter-spacing:.06em;font-weight:750}
+#hub .learnHero h2{font-size:clamp(24px,3vw,36px);margin:12px 0}
+#hub .learnHero a{display:inline-block;background:#ff996c;color:#201915;text-decoration:none;padding:13px 19px;border-radius:9px;font-weight:750}
+.learnGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:14px;margin-top:16px}
+#hub .learnGrid>a{background:#222629;color:white;text-decoration:none;display:flex;flex-direction:column}
+.learnGrid strong{font-size:20px}.learnGrid p{color:#c4cdce;line-height:1.5;flex:1}
+#hub .learnGrid>a:hover{border-color:#ff996c}
+#hub .spread:has(.guidedLesson){display:block;max-width:630px;margin:14px auto}
+.guidedLesson summary{font-weight:bold;cursor:pointer}
+.guidedLesson>div:first-of-type{display:flex;gap:12px;flex-wrap:wrap}

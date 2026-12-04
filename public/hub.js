@@ -404,7 +404,7 @@ async function puzzleScreen(survival=false,race=false){
   right.classList.add('tacticsCard');right.replaceChildren();
   const heading=elem('header',null,right,'tacticsHead');
   elem('span','♞',heading,'tacticsMark');
-  const titles=elem('div',null,heading);elem('small',race?'TIMED CHALLENGE':survival?'THREE LIVES':practicing?'RETRY':'PUZZLE TRAINING',titles);
+  const titles=elem('div',null,heading);elem('small',race?'TIMED CHALLENGE':survival?'THREE LIVES':practicing?'RETRY':'PUZZLES',titles);
   elem('h2',race?'Puzzle race':survival?'Survival Run':'Tactics',titles);
   const metrics=elem('div',null,right,'tacticsMetrics');
   const difficulty=elem('div',null,metrics);elem('small','Puzzle rating',difficulty);elem('strong',rating||'Mate in one',difficulty);
@@ -418,11 +418,11 @@ async function puzzleScreen(survival=false,race=false){
    cell?.classList.add('hintSquare');status.textContent='Try moving the piece on '+sq+'.';
    missed=true;recordAttempt(false);
   });hint.hidden=race||survival;
-  elem('summary','More training modes',modes);
+  elem('summary','Puzzle modes',modes);
   const mode=(title,description,fn)=>{const b=btn(modes,'',fn);elem('strong',title,b);elem('small',description,b);return b;};
-  if(!race&&!survival){mode('Puzzle battle','Challenge a friend on the same positions',createBattle);mode('Opening lab','Practice either side against Stockfish',()=>location.href='/?tab=review&opening=1');mode('Download offline pack','50 standalone puzzles · Unrated',downloadPack);}
+  if(!race&&!survival){mode('Puzzle battle','Challenge a friend on the same positions',createBattle);mode('Download offline pack','50 standalone puzzles · Unrated',downloadPack);}
   else modes.hidden=true;
-  if(owner.name&&!race&&!survival){const record=elem('details',null,right,'trainingRecord');elem('summary','My training stats',record);elem('section',null,record,'trainingProgress');paintProgress();}
+  if(owner.name&&!race&&!survival){const record=elem('details',null,right,'trainingRecord');elem('summary','My puzzle stats',record);elem('section',null,record,'trainingProgress');paintProgress();}
   const startedAt=performance.now();let rated=false;
   function recordAttempt(solved){
    if(rated||!owner.name||practicing||race||survival||!Number(rating))return;
@@ -524,12 +524,30 @@ async function community(){
   }}
  }await refreshEvent();
 }
+async function learnScreen(){
+ if(query.has('class'))return classroom(query.get('class'));
+ if(query.has('opening'))return openingLab();
+ show('Learn');
+ const hero=elem('section',null,hub,'learnHero');
+ elem('small','OPENING PRACTICE',hero);
+ elem('h2','Build your opening repertoire',hero);
+ elem('p','Learn a line one move at a time, then play it from either side against Stockfish.',hero);
+ link(hero,'Start a lesson →','/?tab=learn&opening=lesson');
+ const grid=elem('div',null,hub,'learnGrid');
+ for(const [title,copy,url] of [
+ ['Opening lab','Explore eight openings and test your own continuations.','/?tab=learn&opening=play'],
+ ['Game coaching','Open a game, choose your side and retry your biggest mistake.','/?tab=review'],
+ ['Position classroom','Set up a line in the opening lab, then invite friends to compare moves.','/?tab=learn&opening=play&group=1']
+ ]){
+ const card=link(grid,'',url);elem('strong',title,card);elem('p',copy,card);elem('small','Open →',card);
+ }
+}
 const selectedTab=query.get('tab');
 if(!selectedTab){
  const report=btn($('room'),'Report a game issue',async()=>{if(!game?.color)bad('Join a game first.');const reason=prompt('Reason: Fair play, Abuse, or Game issue','Game issue');if(!reason)return;try{await call('report',{id,reason});note('Your report was recorded.');}catch(e){note(e.message);}});report.style.fontSize='.85rem';report.hidden=true;setInterval(()=>{report.hidden=!(game?.color&&game.names?.[game.color]);},500);
 }
 if(selectedTab){
- const screens={profile:accountScreen,review:reviewScreen,puzzles:()=>query.has('battle')?battleScreen(query.get('battle')):puzzleScreen(query.get('survival')==='1'),clubs:community};
+ const screens={learn:learnScreen,profile:accountScreen,review:reviewScreen,puzzles:()=>query.has('battle')?battleScreen(query.get('battle')):puzzleScreen(query.get('survival')==='1'),clubs:community};
  (screens[selectedTab]||accountScreen)().catch(e=>{noticeHub(e.message);});
 }
 $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';});

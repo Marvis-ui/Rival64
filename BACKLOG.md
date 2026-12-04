@@ -8,6 +8,7 @@
 - Test rapid taps during online move acknowledgements on physical phones.
 
 ## Training
+- Expand Learn with endgame drills, branching opening lessons and a saved repertoire.
 - Calibrate grades by strength and validate sacrifice detection against annotated games.
 - Compare paired opening lab games at their first major evaluation swing.
 - Measure seven-day recall with changed move orders, time to solve and recurring opening errors.
