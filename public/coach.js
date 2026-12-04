@@ -5,14 +5,33 @@ function stopBot(){clearTimeout(botTimer);botSearch?.end();botSearch=null;}
 function remainingBot(color){
  return botClock[color]-(botClock.running===color?Math.max(0,Date.now()-botClock.since):0);
 }
+const openingTicks=new Set();
+function openingWarning(ms,mine,key){
+ const box=$('deadline'),seconds=Math.max(0,Math.ceil(ms/1000));
+ box.hidden=ms==null||seconds>5;
+ if(box.hidden)return;
+ const message=seconds?(mine?'Make your first move':'Waiting for opponent')+' · Auto-abort in '+seconds+'s':'Opening time expired';
+ if(box.textContent!==message)box.textContent=message;
+ box.setAttribute('role','status');
+ const beat=key+'/'+seconds;
+ if(mine&&seconds&&!openingTicks.has(beat)){openingTicks.add(beat);clockTick(seconds);}
+}
 function tickBot(){
  if(playMode!=='bot')return;
  for(const [el,color] of [['topClock',rotated?'w':'b'],['bottomClock',rotated?'b':'w']]){
   $(el).textContent=botClock?clockText(remainingBot(color)):'∞';
   $(el).classList.toggle('ticking',botClock?.running===color);
  }
- if(!botClock?.running)return;
+ if(!botClock?.running){openingWarning(null);return;}
  const side=botClock.running,left=remainingBot(side);
+ const opening=local.history().length<2?10000-(Date.now()-botClock.since):null;
+ openingWarning(opening,side===botColor,localKey+side);
+ if(opening!==null&&opening<=0){
+  botClock[side]=Math.max(0,botClock[side]-10000);botClock.running=null;
+  flagResult='Game aborted';stopBot();stopPlayback();review=null;selected=null;pendingMove=null;
+  if($('promotion').open)$('promotion').close('');
+  saveLocal();draw();return;
+ }
  if(left<=10000&&left>0&&!warnedClocks.has(localKey+side)){warnedClocks.add(localKey+side);chessCue('low');}
  if(left>0)return;
  stopPlayback();review=null;botClock[side]=0;botClock.running=null;flagResult=(side==='w'?'Black':'White')+' wins on time';
@@ -50,17 +69,35 @@ function botPanel(){
  }else $('status').textContent=flagResult||resultInfo(local,'',human).reason;
  tickBot();
 }
+// Scout looks at immediate threats. Raider mixes tactical search with human-scale errors.
+function practicalMove(position,level,random=Math.random){
+ const board=new Chess(position.fen()),options=board.moves({verbose:true});
+ const mate=options.find(m=>m.san.endsWith('#'));
+ if(mate)return mate;
+ const ranked=options.map(m=>{
+  board.move(m);
+  const risk=Math.max(0,...board.moves({verbose:true}).map(r=>r.san.endsWith('#')?100:points[r.captured]||0));
+  board.undo();
+  const development=/^[bn]$/.test(m.piece)&&/[18]$/.test(m.from)?0.7:0;
+  const center=/^[c-f][3-6]$/.test(m.to)?0.55:0;
+  const value=(points[m.captured]||0)+(points[m.promotion]||0)+development+center+
+   (m.san.includes('+')?.35:0)+(m.san.startsWith('O-O')?1.6:0);
+  const overlook=random()<(level===0?.28:.07);
+  return {m,score:value-risk*(risk>=100?1:overlook?.08:.9)+random()*(level===0?2.1:.85)};
+ });
+ return ranked.sort((a,b)=>b.score-a.score)[0].m;
+}
 function scheduleBot(){
  stopBot();
  if(playMode!=='bot'||!botStarted||finishedLocal()||local.turn()===(botColor))return;
  botTimer=setTimeout(async()=>{
-  const level=Number($('difficulty').value),worker=engine();botSearch=worker;
+  const level=Number($('difficulty').value),practical=level===0||(level===1&&Math.random()<.33),worker=practical?{end(){}}:engine();botSearch=worker;
   try{
    const budget=botClock?Math.max(50,Math.min(4000,Math.floor(remainingBot(local.turn())/24))):4000;
-   const result=await worker.evaluate(local.fen(),'depth '+[2,5,10,15][level]+' movetime '+budget);
+   const result=practical?practicalMove(local,level):await worker.evaluate(local.fen(),'depth '+[0,4,10,20][level]+' movetime '+Math.min(budget,[0,180,850,4000][level]));
    if(worker!==botSearch)return;
    const san=result.best;
-   const move=playLocalMove({from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});
+   const move=playLocalMove(practical?result:{from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});if(!move)return;
    selected=null;if(finishedLocal()){pendingMove=null;stopPlayback();review=null;}draw();if(review===null)glide(move);if(pendingMove)queueMicrotask(runPremove);
   }catch(error){if(worker===botSearch){note('Bot interrupted. Retry the move.');const retry=document.createElement('button');retry.textContent='Retry bot';retry.onclick=()=>{note('');scheduleBot();};$('notice').append(retry);}}
   finally{worker.end();if(worker===botSearch)botSearch=null;}

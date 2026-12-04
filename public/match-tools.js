@@ -1,9 +1,11 @@
 'use strict';
 function readLocalArchive(){try{return JSON.parse(localStorage.getItem('r64-finished')||'[]');}catch{return [];}}
 function rememberFinishedLocal(){
+ if(flagResult==='Game aborted')return;
  const games=readLocalArchive();if(games.some(g=>g.id===localKey))return;
  const result=resultInfo(local,flagResult,null).reason;
- games.unshift({id:localKey,pgn:local.pgn(),result,at:Date.now(),title:playMode==='bot'?'Bot match':'Pass and play'});
+ const bot=playMode==='bot'?$('difficulty').selectedOptions[0].textContent.split(' · ')[0]:null;
+ games.unshift({side:bot?botColor:null,bot,clock:bot&&botClock?$('botClock').selectedOptions[0].textContent:'Untimed',count:Math.ceil(local.history().length/2),id:localKey,pgn:local.pgn(),result,at:Date.now(),title:playMode==='bot'?'Bot match':'Pass and play'});
  localStorage.setItem('r64-finished',JSON.stringify(games));
 }
 function playerSide(){

@@ -42,7 +42,7 @@ async function accountScreen(){
  show('Your account');const deviceGames=readLocalArchive(),a=await profile();
  function deviceHistory(){
   if(!deviceGames.length)return;
-  const localPanel=panel('Finished on this device');
+  const localPanel=panel('Game history');
   for(const g of deviceGames){
    const row=elem('article',null,localPanel,'deviceGame'),details=elem('div',null,row);
    elem('strong',g.title,details);elem('div',g.result,details);
@@ -130,17 +130,22 @@ async function accountScreen(){
  const filter=input(history,'Search players or results');items.before(filter.parentElement);
  const fav=btn(history,'Favorites only',()=>{only=!only;fav.textContent=only?'Show all games':'Favorites only';render();});
  items.before(fav);
- let only=false,limit=5;const games=[];
+ let only=false,limit=5;
+ const games=deviceGames.filter(g=>g.result!=='Game aborted').map(g=>{
+  const c=new Chess();if(g.pgn)c.load_pgn(g.pgn,{sloppy:true});
+  const player=side=>g.side===side?'You':g.side?g.bot:side==='w'?'White':'Black';
+  return {...g,local:true,w:player('w'),b:player('b'),count:g.count??Math.ceil(c.history().length/2)};
+ });
  const more=btn(history,'View all games',async()=>{limit=limit===5?Infinity:5;render();});
  function render(){
   items.replaceChildren();
-  const matches=games.filter(g=>(!only||stars.has(g.id))&&(g.w+' '+g.b+' '+g.result).toLowerCase().includes(filter.value.trim().toLowerCase()));
+  const matches=games.filter(g=>(!only||stars.has(g.id))&&(g.w+' '+g.b+' '+g.result+' '+(g.title||'')).toLowerCase().includes(filter.value.trim().toLowerCase()));
   more.hidden=matches.length<=5;more.textContent=limit===5?'View all games':'Show fewer';
   if(!matches.length)elem('p',games.length?'No matching games.':'No completed games yet.',items);
   for(const g of matches.slice(0,limit)){
    const row=elem('article',null,items,'archiveGame'),winner=g.result.startsWith('White')?'w':g.result.startsWith('Black')?'b':null;
-   const outcome=!winner?'Draw':winner===g.side?'Win':'Loss';
-   const clock=elem('strong',g.minutes+(g.inc?' + '+g.inc:' min'),row,'archiveClock');
+   const outcome=!winner?'Draw':!g.side?(winner==='w'?'White won':'Black won'):winner===g.side?'Win':'Loss';
+   const clock=elem('strong',g.local?(g.clock||g.title):g.minutes+(g.inc?' + '+g.inc:' min'),row,'archiveClock');
    clock.title=g.result;
    const players=elem('div',null,row,'archivePlayers');
    for(const side of ['w','b']){
@@ -151,8 +156,8 @@ async function accountScreen(){
    }
    const details=elem('div',null,row,'archiveDetails');
    elem('strong',outcome,details,'result'+outcome);
-   elem('small',g.result,details);elem('small',g.count+' moves · '+new Date(g.at).toLocaleDateString(),details);
-   if(g.count)link(row,'Review','/?tab=review&gameId='+g.id).className='reviewLink';else elem('small','No moves',row);
+   elem('small',(g.local?g.title+' · ':'')+g.result,details);elem('small',g.count+(g.count===1?' move · ':' moves · ')+new Date(g.at).toLocaleDateString(),details);
+   if(g.count)link(row,'Review','/?tab=review&'+(g.local?'localId':'gameId')+'='+encodeURIComponent(g.id)).className='reviewLink';else elem('small','No moves',row);
    const heart=btn(row,stars.has(g.id)?'♥':'♡',()=>{stars.has(g.id)?stars.delete(g.id):stars.add(g.id);localStorage.setItem(key,JSON.stringify([...stars]));render();});
    heart.setAttribute('aria-label','Favorite game');heart.setAttribute('aria-pressed',String(stars.has(g.id)));
   }
@@ -168,11 +173,11 @@ async function accountScreen(){
   svg.setAttribute('viewBox','0 0 200 42');svg.setAttribute('role','img');svg.setAttribute('aria-label',pool+' rating from '+series[0]+' to '+series.at(-1));
   const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',series.map((v,j)=>[j*200/(series.length-1),38-(v-lo)*33/range].join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#83dacd');line.setAttribute('stroke-width','2');svg.append(line);ratings.children[i].append(svg);
  }
- const wins=games.filter(g=>g.result.startsWith(g.side==='w'?'White':'Black')).length,draws=games.filter(g=>g.result.startsWith('Draw')).length;
+ const scored=games.filter(g=>g.side),wins=scored.filter(g=>g.result.startsWith(g.side==='w'?'White':'Black')).length,draws=scored.filter(g=>g.result.startsWith('Draw')).length;
  history.querySelector('h2').textContent='Game history ('+games.length+')';
- elem('p',wins+' wins · '+draws+' draws · '+(games.length-wins-draws)+' losses',stats);
- elem('small',games.length+' online games · '+a.clubs.length+' clubs',summary);
- deviceHistory();for(const id of a.imported)link(history,'Saved review · '+id.slice(0,6),'/?tab=review&archive='+id);switchTab(Object.keys(sections).find(k=>sections[k].getAttribute('aria-pressed')==='true')||'Overview');
+ elem('p',wins+' wins · '+draws+' draws · '+(scored.length-wins-draws)+' losses',stats);
+ elem('small',games.length+' games · '+a.clubs.length+' clubs',summary);
+ for(const id of a.imported)link(history,'Saved review · '+id.slice(0,6),'/?tab=review&archive='+id);switchTab(Object.keys(sections).find(k=>sections[k].getAttribute('aria-pressed')==='true')||'Overview');
 }
 function mini(parent,chess,onMove,flipped=false){
  const board=elem('div',null,parent,'miniBoard');let selected=null;
@@ -295,24 +300,38 @@ async function freshPuzzle(){
  };
  return navigator.locks?navigator.locks.request('r64-next-puzzle',take):take();
 }
-async function puzzleScreen(survival=false){
- show(survival?'Survival Run':'Puzzles');puzzleList??=await (await fetch('/puzzles.json')).json();const owner=await profile(),retryKey='r64-retries:'+(owner.name||'guest');
+async function puzzleScreen(survival=false,race=false){
+ show(race?'3-minute puzzle race':survival?'Survival Run':'Puzzles');puzzleList??=await (await fetch('/puzzles.json')).json();const owner=await profile(),retryKey='r64-retries:'+(owner.name||'guest');
  const retries=()=>JSON.parse(localStorage.getItem(retryKey)||'{}');
- let run=0,lives=3;const epoch=++puzzleEpoch;
+ let run=0,lives=3,end=0,timer,finished=false;const epoch=++puzzleEpoch;
+ const bestKey=retryKey+'-race-best';
+ function finishRace(){
+  if(finished||epoch!==puzzleEpoch)return;
+  finished=true;clearInterval(timer);hub.replaceChildren();
+  const best=Math.max(run,Number(localStorage.getItem(bestKey)||0));localStorage.setItem(bestKey,String(best));
+  const box=panel('Time’s up');elem('p','Solved '+run+' · Personal best on this device '+best,box);
+  btn(box,'Race again',()=>puzzleScreen(false,true));btn(box,'Back to puzzles',()=>puzzleScreen());
+ }
  async function puzzle(repeat=null){
-  const fresh=Array.isArray(repeat)?repeat:await freshPuzzle();if(epoch!==puzzleEpoch)return;
-  hub.replaceChildren();const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(survival?'Survival Run':'Tactics',wrap);
+  const fresh=Array.isArray(repeat)?repeat:await freshPuzzle();if(epoch!==puzzleEpoch||finished)return;
+  hub.replaceChildren();const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(race?'Puzzle race':survival?'Survival Run':'Tactics',wrap);
   const [id,fen,moves,rating]=fresh,sequence=moves.split(' '),c=new Chess(fen);if(sequence[0]!=='-')uci(c,sequence[0]);let i=1,over=false;
   const practicing=Array.isArray(repeat);let missed=false;const gradeAttempt=puzzleGuide(left,c),info=elem('small',rating?'Puzzle rating '+rating:'Generated · Mate in one',left),status=elem('p','Find the best move.',right),stats=elem('p','',right);
   const score=()=>stats.textContent=survival?'Solved '+run+' · Lives '+lives:'Puzzle '+id;score();
-  mini(left,c,async m=>{if(over)return;const u=m.from+m.to+(m.promotion||'');if(u!==sequence[i]&&!(m.san.endsWith('#')&&i===sequence.length-1)){missed=true;const saved=retries();saved[id]={row:fresh,level:0,due:Date.now()};localStorage.setItem(retryKey,JSON.stringify(saved));
+  if(race){
+   end||=Date.now()+180000;clearInterval(timer);
+   const update=()=>{if(epoch!==puzzleEpoch)return clearInterval(timer);if(Date.now()>=end)return finishRace();stats.textContent=clockText(end-Date.now())+' remaining · '+run+' solved';};
+   timer=setInterval(update,200);update();
+  }
+  mini(left,c,async m=>{if(race&&Date.now()>=end)return finishRace();if(over)return;const u=m.from+m.to+(m.promotion||'');if(u!==sequence[i]&&!(m.san.endsWith('#')&&i===sequence.length-1)){missed=true;const saved=retries();saved[id]={row:fresh,level:0,due:Date.now()};localStorage.setItem(retryKey,JSON.stringify(saved));
    gradeAttempt(m,false,false,survival&&lives===1);status.textContent='Try a different move.';if(survival&&!--lives){over=true;status.textContent='Run finished. You solved '+run+'.';btn(right,'New run',()=>puzzleScreen(true));}score();return;}
    gradeAttempt(m,true,i+2>=sequence.length);moveCue(m.san);c.move(m);i++;if(i<sequence.length){uci(c,sequence[i++]);}
-   if(i>=sequence.length){over=true;run++;status.textContent='Solved.';
+   if(i>=sequence.length){over=true;run++;if(race){status.textContent='Solved.';return puzzle();}status.textContent='Solved.';
     if(practicing){const saved=retries(),level=missed?0:Math.min(4,(saved[id]?.level||0)+1),days=[1,2,4,7,14][level];saved[id]={row:fresh,level,due:Date.now()+days*86400000};localStorage.setItem(retryKey,JSON.stringify(saved));status.textContent='Solved. Practice again in '+days+' day'+(days===1?'':'s')+'.';}
     btn(right,'Next fresh puzzle',()=>puzzle());}else status.textContent='Continue the combination.';score();
   },c.turn()==='b');
-  if(!survival){
+  if(race){btn(right,'Skip puzzle',()=>puzzle());btn(right,'End race',finishRace);}else if(!survival){
+   btn(right,'3-minute puzzle race',()=>puzzleScreen(false,true));
    if(practicing)elem('strong','Retry practice',right);
    btn(right,'Practice missed tactics',()=>{
     const due=Object.values(retries()).filter(x=>x.due<=Date.now()).sort((a,b)=>a.due-b.due);

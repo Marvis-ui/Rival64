@@ -117,3 +117,5 @@ main>section:not([hidden]){margin-bottom:28px}
 .profileAside a{display:block;padding:10px 0}
 @media(max-width:960px){.profileLayout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){#hub .playerHero{grid-template-columns:78px minmax(0,1fr);gap:12px;padding:14px 14px 0}.playerHero>div:nth-child(3){grid-column:1/-1}.ratingCards section{padding:10px}.ratingCards span{float:none;display:block;font-size:20px}.ratingCards strong{font-size:21px}.profileTabs button{padding:12px}}
+
+#deadline:not([hidden]){background:#53251d;color:#ffd8bd;border:1px solid #ed8755;font-variant-numeric:tabular-nums}

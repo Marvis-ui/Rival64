@@ -52,6 +52,16 @@ function sample(url){
  }
  return samples.get(url);
 }
+function clockTick(seconds){
+ const volume=Number(document.getElementById('volume').value)/100;
+ if(!soundToggle.checked||!volume)return;
+ unlockAudio();if(!chessAudio)return;
+ const t=chessAudio.currentTime,osc=chessAudio.createOscillator(),gain=chessAudio.createGain();
+ osc.type='triangle';osc.frequency.value=seconds===1?1550:seconds%2?1100:850;
+ gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume*.55,t+.002);
+ gain.gain.exponentialRampToValueAtTime(.001,t+.085);
+ osc.connect(gain);gain.connect(chessAudio.destination);osc.start(t);osc.stop(t+.09);
+}
 async function chessCue(kind){
  stopCues();
  const ticket=cueNumber,pack=document.getElementById('soundSet').value;
@@ -87,6 +97,7 @@ function moveCue(san){
  chessCue(event);
 }
 function resultInfo(position,serverResult,color){
+  if(serverResult==='Game aborted')return {title:'Game aborted',reason:'Game aborted',score:'Unrated result',detail:'The first move was not played within ten seconds. No rating change.'};
   let reason=serverResult||'Draw';
   if(position.in_checkmate())reason=(position.turn()==='w'?'Black':'White')+' wins by checkmate';
   else if(position.in_stalemate())reason='Draw by stalemate';
@@ -111,7 +122,7 @@ function showGameResult(position,result,color,stamp,audible){
       const change=color==='w'?rating.delta:-rating.delta;
       $('resultScore').textContent+=' · '+rating.pool+' '+rating[color]+' ('+(change>=0?'+':'')+change+')';
     }
-    summarizePosition(position,color,stamp);
+    if(result==='Game aborted')$('highlights').replaceChildren();else summarizePosition(position,color,stamp);
     if(!$('gameResult').open)$('gameResult').showModal();
     if(audible)chessCue(summary.title==='You lost'?'loss':summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
   }

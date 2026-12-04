@@ -10,9 +10,7 @@ const online=()=>Boolean(id);
 function note(s){$('notice').textContent=s;}
 function clockText(ms){const sec=Math.ceil(Math.max(0,ms)/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
 function clocks(){if(!game)return;
- const deadline=$('deadline');
- deadline.hidden=game.openingMs==null;
- if(!deadline.hidden)deadline.textContent=(game.turn===game.color?'Make your first move':'Waiting for the first move from '+(game.turn==='w'?'White':'Black'))+' · Auto-abort in '+Math.max(0,Math.ceil((game.openingMs-performance.now()+updated)/1000))+'s';
+ openingWarning(game.openingMs==null?null:game.openingMs-performance.now()+updated,game.turn===game.color,game.id+game.turn);
  const bottom=boardFlipped()?'b':'w';for(const [el,c] of [['bottomClock',bottom],['topClock',bottom==='w'?'b':'w']]){
  const ticking=game.phase==='playing'&&game.turn===c;
  const remaining=game.clocks[c]-(ticking?performance.now()-updated:0);if(ticking&&c===game.color&&remaining<=10000&&remaining>0&&!warnedClocks.has(game.id+c)){warnedClocks.add(game.id+c);chessCue('low');}
@@ -75,7 +73,7 @@ function draw(){
  $('drawChoice').onclick=()=>action(incoming?'acceptDraw':game.drawOffer?'withdrawDraw':'offerDraw');
  $('declineDraw').hidden=$('resign').hidden||!incoming;$('declineDraw').onclick=()=>action('declineDraw');
  $('rematch').disabled=game.offer===game.color;$('rematch').textContent=game.offer===game.color?'Rematch offered':game.offer?'Accept rematch':'Offer rematch';clocks();
- if(ended&&review===null&&game.result!=='Game aborted'&&!game.result.startsWith('Search')){$('status').textContent=showGameResult(displayed,game.result,game.color,id,true);}
+ if(ended&&review===null&&!game.result.startsWith('Search')){$('status').textContent=showGameResult(displayed,game.result,game.color,id,true);}
 }
 async function request(path,body){const opt={headers:{authorization:key?'Bearer '+key:''}};if(body){opt.method='POST';opt.headers['content-type']='application/json';opt.body=JSON.stringify(body);}const r=await fetch('/api/rooms'+path,opt);if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||'Could not reach the game.');}return r.json();}
 const matchLabels=Object.create(null);
@@ -124,9 +122,10 @@ $('replayLive').onclick=()=>{
  else if(review!==null)playback=setInterval(()=>seek(review+1),520);
  draw();
 };
-function endLocal(drawOffer){
+function endLocal(drawOffer){tickBot();if(finishedLocal())return;
  const side=playMode==='bot'?botColor:local.turn();
  if(!confirm(drawOffer?(playMode==='bot'?'The practice bot accepts draws. End as a draw?':'Do both players agree to a draw?'):'Resign as '+(side==='w'?'White':'Black')+'?'))return;
+ tickBot();if(finishedLocal())return;
  stopBot();stopPlayback();review=null;pendingMove=null;selected=null;
  if(botClock?.running){botClock[botClock.running]=remainingBot(botClock.running);botClock.running=null;}
  flagResult=drawOffer?'Draw by agreement':(side==='w'?'Black':'White')+' wins by resignation';

@@ -9,7 +9,7 @@
 - Compare alternative engine lines to identify only moves and verify sacrifices before awarding Brilliant.
 - Expand opening coverage and calibrate grades against player strength.
 - Sync the missed-tactics retry queue across devices and add progress by theme.
-- Add puzzle ratings, timed races and head-to-head puzzle battles.
+- Add puzzle ratings and head-to-head puzzle battles.
 - Let friends replay the same critical position and compare their continuations side by side.
 
 ## Community and competition
@@ -24,6 +24,7 @@
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
 
 ## Implemented in the match update
+- Timed solo puzzle races, unified match history, differentiated bots and audible opening deadlines.
 - Permanent usernames, profile cards, public profile lookup by exact username, mutual friends and private timed challenges.
 - Signed-in board settings saved to the account.
 - Unique account usernames, fixed nine-point decisive results, searchable history and local favorites.
