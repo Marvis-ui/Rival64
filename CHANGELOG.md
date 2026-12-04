@@ -1,5 +1,10 @@
 # Rival64 changes
 
+## Board and tactics update
+- Keep squares mounted during premove entry and show queue order directly on the board.
+- Collapse training modes and personal statistics until opened.
+- Show active tournament positions together with spectator links.
+
 ## Training update
 - Redesigned tactics, hints, session progress and offline packs.
 - Friend puzzle battles, opening practice and shared classroom analysis.

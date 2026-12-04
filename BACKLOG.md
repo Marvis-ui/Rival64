@@ -5,13 +5,15 @@
 - Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
 - Test keyboard navigation with screen readers.
 
+- Test rapid taps during online move acknowledgements on physical phones.
+
 ## Training
 - Calibrate grades by strength and validate sacrifice detection against annotated games.
 - Compare paired opening lab games at their first major evaluation swing.
 - Measure seven-day recall with changed move orders, time to solve and recurring opening errors.
 
 ## Community
-- Platform-wide spectator directory and simultaneous tournament boards.
+- Platform-wide spectator directory. Verify tournament board refresh with multiple live games.
 - Team standings and recurring events.
 - Moderation queue, appeals, fair-play decisions and broader blocking and notification controls.
 

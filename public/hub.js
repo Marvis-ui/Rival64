@@ -377,18 +377,18 @@ async function puzzleScreen(survival=false,race=false){
   const session=elem('div',null,metrics);elem('small','Solved this session',session);const total=elem('strong',String(run),session);
   const progressBar=elem('progress',null,right);progressBar.max=Math.floor(sequence.length/2);progressBar.value=0;progressBar.setAttribute('aria-label','Combination progress');
   const status=elem('strong','Find the best move',right,'tacticsPrompt'),stats=elem('small','',right,'tacticsStats');status.role='status';
-  const primary=elem('div',null,right,'tacticsActions'),modes=elem('div',null,right,'tacticsModes');
+  const primary=elem('div',null,right,'tacticsActions'),modes=elem('details',null,right,'tacticsModes');
   const gradeAttempt=puzzleGuide(left,c);
   const hint=btn(primary,'Show hint',()=>{
    const sq=sequence[i].slice(0,2),cell=left.querySelector('[aria-label^="'+sq+' "]');
    cell?.classList.add('hintSquare');status.textContent='Try moving the piece on '+sq+'.';
    missed=true;recordAttempt(false);
   });hint.hidden=race||survival;
-  elem('small','TRAINING MODES',modes);
+  elem('summary','More training modes',modes);
   const mode=(title,description,fn)=>{const b=btn(modes,'',fn);elem('strong',title,b);elem('small',description,b);return b;};
   if(!race&&!survival){mode('Puzzle battle','Challenge a friend on the same positions',createBattle);mode('Opening lab','Practice either side against Stockfish',()=>location.href='/?tab=review&opening=1');mode('Download offline pack','50 standalone puzzles · Unrated',downloadPack);}
   else modes.hidden=true;
-  if(owner.name&&!race&&!survival){elem('section',null,right,'trainingProgress');paintProgress();}
+  if(owner.name&&!race&&!survival){const record=elem('details',null,right,'trainingRecord');elem('summary','My training stats',record);elem('section',null,record,'trainingProgress');paintProgress();}
   let rated=false;
   function recordAttempt(solved){
    if(rated||!owner.name||practicing||race||survival||!Number(rating))return;
@@ -449,7 +449,7 @@ async function community(){
     live.replaceChildren();elem('h2','Live boards',live);
     const boards=event.rounds.flat().filter(m=>m.live);
     if(!boards.length)elem('p','No games in progress.',live);
-    for(const m of boards)link(live,display(m.w)+' vs '+display(m.b)+' · '+m.live.last+' · Watch board','/?game='+m.game).className='liveBoardLink';
+    const grid=elem('div',null,live,'broadcastGrid');for(const m of boards){const a=link(grid,display(m.w)+' vs '+display(m.b)+' · '+m.live.last+' · Watch board','/?game='+m.game);a.className='liveBoardLink';if(m.live.line){const pos=new Chess(m.live.startFen||undefined);for(const move of m.live.line)pos.move(move);diagram(elem('div',null,a,'dailyBoard'),pos);}}
    };
    renderLive(e);
    syncTimer=setInterval(async()=>{if(document.hidden||!live.isConnected)return;try{renderLive(await act('event-get'));}catch{noticeHub('Could not refresh live boards. Retrying.');}},8000);

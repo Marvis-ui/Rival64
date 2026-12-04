@@ -47,9 +47,30 @@ function possiblePremove(from,to){
  }
  return false;
 }
+// Keep tap targets mounted. Queue edits don't change game history.
+function paintQueue(){
+ const moves=queuedMoves();
+ for(const b of $('board').querySelectorAll('[data-square]')){
+  const sq=b.dataset.square,p=projectedPiece(sq);
+  b.classList.toggle('selected',sq===selected);
+  b.classList.toggle('target',!!selected&&possiblePremove(selected,sq));
+  b.classList.toggle('premoved',moves.some(m=>m.from===sq||m.to===sq));
+  b.classList.toggle('occupied',!!p);
+  const label=sq+(p?' '+(p.color==='w'?'white ':'black ')+labels[p.type]:' empty');
+  const order=moves.flatMap((m,i)=>m.to===sq?[i+1]:[]).join(',');
+  const desc=label+(order?', premove '+order:'');
+  if(b.getAttribute('aria-label')===desc)continue;
+  b.querySelectorAll('.pieceArt,.queueOrder').forEach(el=>el.remove());
+  if(p)b.prepend(pieceArt(p.type,p.color));
+  if(order){const badge=document.createElement('span');badge.className='queueOrder';badge.textContent=order;b.append(badge);}
+  b.setAttribute('aria-label',desc);
+ }
+ saveQueue();$('clearPending').hidden=!pendingMove;
+ $('prev').disabled=false;$('prev').title=pendingMove?'Cancel last premove':'Previous position';
+}
 async function queuePremove(square){
  const piece=projectedPiece(square);
- if(piece?.color===playerSide()){selected=selected===square?null:square;draw();return;}
+ if(piece?.color===playerSide()){selected=selected===square?null:square;paintQueue();return;}
  if(!selected)return;
  if(!possiblePremove(selected,square)){note('Choose a reachable square for this piece.');return;}
  const from=selected,position=displayed.fen();selected=null;
@@ -64,7 +85,7 @@ async function queuePremove(square){
  }
  if(!canQueue()||position!==displayed.fen())return;
  const move={from,to:square,promotion,type:promotes?promotion:type};
- const tail=queuedMoves().at(-1);if(tail)tail.next=move;else pendingMove=move;draw();
+ const tail=queuedMoves().at(-1);if(tail)tail.next=move;else pendingMove=move;paintQueue();
 }
 async function runPremove(){
  if(!pendingMove||review!==null||changing||!$('premoves').checked||displayed.turn()!==playerSide())return;
@@ -83,23 +104,13 @@ function showTurn(){
  const stamp=game?.id||localKey;
  const first=stamp!==announcedMatch;
  const moves=game?.moves.length??local.history().length;
- banner.replaceChildren();banner.hidden=!pendingMove;
+ banner.replaceChildren();banner.hidden=true;
  if(first){
   announcedMatch=stamp;
   if(!moves){document.querySelector('.startFlash')?.remove();const flash=document.createElement('div');flash.className='startFlash';flash.setAttribute('aria-hidden','true');flash.textContent='Game started';document.body.append(flash);setTimeout(()=>flash.remove(),1400);}
   if(!moves&&$('startSound').checked)chessCue('finish');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)banner.animate([{backgroundColor:'#ffbd94',color:'#181818'},{backgroundColor:'#254338',color:'#e5fff3'}],{duration:1100});
   requestAnimationFrame(()=>{if(banner.getBoundingClientRect().top<0)$('match').scrollIntoView({block:'start'});});
- }
- if(pendingMove){
-  const list=queuedMoves();
-  banner.append(document.createTextNode('Queued · '));
-  list.forEach((m,i)=>{
-   const cancel=document.createElement('button');cancel.textContent=(i+1)+'. '+m.from+' → '+m.to+' ×';
-   cancel.title='Cancel this and later premoves';
-   cancel.onclick=()=>{if(i)delete list[i-1].next;else pendingMove=null;selected=null;draw();};
-   banner.append(cancel);
-  });
  }
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&pendingMove)cancelQueuedMove();});
