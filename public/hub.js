@@ -80,6 +80,7 @@ async function accountScreen(){
  elem('h1',[person.username,flag,card.flair].filter(Boolean).join(' '),summary);
  if(card.status)elem('strong',card.status,summary);
  if(card.bio)elem('p',card.bio,summary);
+ if(person.online)elem('small','🟢 Active recently',summary);
  if(person.joined)elem('small','Joined '+new Date(person.joined).toLocaleDateString(),summary);
  const controls=actions(header),tabs=elem('nav',null,header,'profileTabs');
  const ratings=elem('div',null,hub,'ratingCards');
@@ -89,6 +90,9 @@ async function accountScreen(){
  const playerUrl=n=>'/?tab=profile&player='+encodeURIComponent(n);
  if(!own){
   const social=(label,op)=>btn(controls,label,async()=>{await call('friend',{username:person.username,op});location.reload();});
+  if(person.state==='unavailable'){elem('p','Contact unavailable',controls);return;}
+  if(person.state==='blocked'){social('Unblock','remove');return;}
+  social('Block requests','block');
   if(person.state==='none')social('Add friend','request');
   else{if(person.state==='received')social('Accept request','accept');social(({friends:'Remove friend',sent:'Cancel request',received:'Decline'})[person.state],'remove');}
   if(person.state==='friends'){
@@ -108,11 +112,18 @@ async function accountScreen(){
  const layout=elem('div',null,hub,'profileLayout'),left=elem('div',null,layout),right=elem('aside',null,layout,'profileAside');
  const stats=panel('Results',left),friends=panel('Friends',right),clubs=panel('Clubs',right),settings=panel('Account settings',left);
  call('invites').then(({list})=>{for(const invite of list)link(friends,'Challenge from '+invite.from+' · '+invite.minutes+' min','/?game='+invite.id);}).catch(e=>noticeHub(e.message));
- const search=input(friends,'Find a player by username');btn(friends,'Find player',async()=>{const result=await call('player',{username:search.value});location.href=playerUrl(result.username);});
- call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:''})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
+ const search=input(friends,'Find a player'),results=elem('div',null,friends);
+ btn(friends,'Search players',async()=>{const {list}=await call('directory',{term:search.value});results.replaceChildren();if(!list.length)elem('p','No matches. Try their full username.',results);for(const n of list)link(results,n,playerUrl(n));});
+ call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:'',blocked:' · Blocked',unavailable:' · Unavailable'})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
  for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
  link(clubs,'Browse my clubs','/?tab=clubs');
  btn(settings,'Board & pieces',()=>$('preferences').click());logout(settings);
+ const controlsByKey={};
+ for(const [key,title] of Object.entries({listed:'Include me in partial username searches',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
+  const l=elem('label',null,settings),box=elem('input',null,l);box.type='checkbox';box.checked=!!a.visibility?.[key];l.append(' '+title);controlsByKey[key]=box;
+ }
+ btn(settings,'Save social settings',async()=>{await call('visibility',Object.fromEntries(Object.entries(controlsByKey).map(([k,v])=>[k,v.checked])));location.reload();});
+ if(a.visibility?.alerts)Promise.all([call('friends'),call('invites')]).then(([f,i])=>{const count=f.list.filter(x=>x.state==='received').length+i.list.length;if(count)btn(summary,count+' pending · View friends',()=>switchTab('Friends'));}).catch(()=>{});
  let linked=false;
  const sections={};
  function switchTab(tab){
@@ -127,6 +138,9 @@ async function accountScreen(){
  const history=panel('Game history',left),items=elem('div',null,history,'archiveRows');
  switchTab('Overview');
  const key='favorites:'+a.name,stars=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
+ const migrated=key+':synced';
+ const collection=await call('collection',{importIds:localStorage.getItem(migrated)?[]:[...stars]});
+ stars.clear();collection.stars.forEach(id=>stars.add(id));localStorage.setItem(migrated,'1');
  const filter=input(history,'Search players or results');items.before(filter.parentElement);
  const fav=btn(history,'Favorites only',()=>{only=!only;fav.textContent=only?'Show all games':'Favorites only';render();});
  items.before(fav);
@@ -158,7 +172,7 @@ async function accountScreen(){
    elem('strong',outcome,details,'result'+outcome);
    elem('small',(g.local?g.title+' · ':'')+g.result,details);elem('small',g.count+(g.count===1?' move · ':' moves · ')+new Date(g.at).toLocaleDateString(),details);
    if(g.count)link(row,'Review','/?tab=review&'+(g.local?'localId':'gameId')+'='+encodeURIComponent(g.id)).className='reviewLink';else elem('small','No moves',row);
-   const heart=btn(row,stars.has(g.id)?'♥':'♡',()=>{stars.has(g.id)?stars.delete(g.id):stars.add(g.id);localStorage.setItem(key,JSON.stringify([...stars]));render();});
+   const heart=btn(row,stars.has(g.id)?'♥':'♡',async()=>{await call('collection',{id:g.id,favorite:!stars.has(g.id)});stars.has(g.id)?stars.delete(g.id):stars.add(g.id);localStorage.setItem(key,JSON.stringify([...stars]));render();});
    heart.setAttribute('aria-label','Favorite game');heart.setAttribute('aria-pressed',String(stars.has(g.id)));
   }
  }
@@ -218,6 +232,8 @@ function engine(){
  return {evaluate(fen,limit="depth 8"){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go '+limit);});},end:()=>worker.terminate()};
 }
 async function reviewScreen(){
+ if(query.has('class'))return classroom(query.get('class'));
+ if(query.has('opening'))return openingLab();
  show('Game review');if(query.has('localId')){const g=readLocalArchive().find(g=>g.id===query.get('localId'));if(!g)bad('Game unavailable on this device.');return reviewGame(g.pgn);}if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
  if(query.get('archive')){const r=await call('archived',{id:query.get('archive')});return reviewGame(r.pgn);}
  if(query.get('gameId')){const r=await fetch('/api/rooms/'+encodeURIComponent(query.get('gameId')));const g=await r.json();if(g.phase!=='finished')bad('Review opens after the game finishes.');return reviewGame(gamePgn(g));}
@@ -237,7 +253,7 @@ async function reviewGame(pgn,initial=0,variation=null){
  btn(row,'Previous',()=>go(ply-1));btn(row,'Next',()=>go(ply+1));btn(row,'Reset variation',()=>go(ply));
  const list=select(right,'Jump to a move',['Start',...data.moves.map((s,i)=>(i+1)+'. '+s)]);list.onchange=()=>go(list.selectedIndex);
  place.addEventListener('contextmenu',async e=>{const cell=e.target.closest('.sq');if(!cell)return;e.preventDefault();const sq=cell.getAttribute('aria-label').slice(0,2);marks=marks.includes(sq)?marks.filter(x=>x!==sq):[...marks.slice(-7),sq];paint();await send();});
- const tools=actions(right);btn(tools,'Review together',async()=>{const r=sessionReview?{id:sessionReview}:await call('review-new',{pgn});if(!sessionReview){sessionReview=r.id;await send();}const url=location.origin+'/?tab=review&shared='+r.id;history.replaceState(null,'',url);startSync();await share(url,right);});
+ const tools=actions(right);btn(tools,'Start classroom here',()=>startClass(c));btn(tools,'Review together',async()=>{const r=sessionReview?{id:sessionReview}:await call('review-new',{pgn});if(!sessionReview){sessionReview=r.id;await send();}const url=location.origin+'/?tab=review&shared='+r.id;history.replaceState(null,'',url);startSync();await share(url,right);});
  btn(tools,'Play a friend from here',async()=>{const r=await call('position',{fen:c.fen()});localStorage.setItem('seat:'+r.id,r.key);location.href='/?game='+r.id;});
  btn(tools,'Play a bot from here',()=>{if(c.game_over())bad('Choose an earlier, playable move.');$('hub').hidden=true;clearInterval(syncTimer);engineJob++;enter('bot',{fen:c.fen(),level:'1',rotated:c.turn()==='b'});saveLocal();});
  btn(tools,'Save to account',async()=>{await call('archive',{pgn});noticeHub('Saved in your game history.');});
@@ -271,6 +287,8 @@ function puzzleGuide(parent,chess){
    if(token!==attempt||!verdict.isConnected)return;
    const loss=move.san===best?.san?0:Math.max(0,expectedScore(before.score)-expectedScore(score));
    let grade=gradeMove(board,move,best?.san,loss,false,score,null);
+   if(grade==='Best'&&await verifyOffer(current,board,move,score))grade='Brilliant';
+   if(token!==attempt||!verdict.isConnected)return;
    if(grade==='Best'&&board.in_checkmate()&&new Chess(fen).moves().filter(s=>s.endsWith('#')).length===1)grade='Great';
    verdict.style.color=grades[grade][1];
    verdict.textContent=grades[grade][0]+' '+move.san+' · '+grade+' · '+(correct?'Correct':'Outside the puzzle line');
@@ -317,8 +335,8 @@ async function puzzleScreen(survival=false,race=false){
  let progress=null,serial=Promise.resolve();
  function paintProgress(){
   const box=hub.querySelector('.trainingProgress');if(!box||!progress)return;
-  box.replaceChildren();elem('strong','Puzzle rating · '+progress.rating,box);
-  elem('p','First attempts in regular puzzles count. Skips, races and retries do not affect your rating.',box);
+  box.replaceChildren();elem('strong','Your puzzle rating · '+progress.rating,box);
+  elem('p','Hints and wrong moves count as misses. Skips, races and retries are unrated.',box);
   for(const [theme,t] of Object.entries(progress.themes))elem('div',theme+' · '+t.solved+' / '+t.attempts+' solved first try',box);
  }
  function syncTraining(changes={},result){
@@ -336,19 +354,40 @@ async function puzzleScreen(survival=false,race=false){
   await syncTraining();
   for(let start=0;start<entries.length;start+=40)syncTraining(Object.fromEntries(entries.slice(start,start+40)));
  }
- const bestKey=retryKey+'-race-best';
+ const bestKey=retryKey+'-race-best';if(owner.name&&race){const data=await call('collection',{best:Number(localStorage.getItem(bestKey)||0)});localStorage.setItem(bestKey,String(data.best));}
  function finishRace(){
   if(finished||epoch!==puzzleEpoch)return;
   finished=true;clearInterval(timer);hub.replaceChildren();
-  const best=Math.max(run,Number(localStorage.getItem(bestKey)||0));localStorage.setItem(bestKey,String(best));
-  const box=panel('Time’s up');elem('p','Solved '+run+' · Personal best on this device '+best,box);
+  const best=Math.max(run,Number(localStorage.getItem(bestKey)||0));localStorage.setItem(bestKey,String(best));if(owner.name)call('collection',{best}).catch(e=>noticeHub(e.message));
+  const box=panel('Time’s up');elem('p','Solved '+run+' · Personal best '+best,box);
   btn(box,'Race again',()=>puzzleScreen(false,true));btn(box,'Back to puzzles',()=>puzzleScreen());
  }
  async function puzzle(repeat=null){
   const fresh=Array.isArray(repeat)?repeat:await freshPuzzle();if(epoch!==puzzleEpoch||finished)return;
   hub.replaceChildren();const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(race?'Puzzle race':survival?'Survival Run':'Tactics',wrap);
   const [id,fen,moves,rating]=fresh,sequence=moves.split(' '),c=new Chess(fen);if(sequence[0]!=='-')uci(c,sequence[0]);let i=1,over=false;
-  const practicing=Array.isArray(repeat);let missed=false;const gradeAttempt=puzzleGuide(left,c),info=elem('small',rating?'Puzzle rating '+rating:'Generated · Mate in one',left),status=elem('p','Find the best move.',right),stats=elem('p','',right);
+  const practicing=Array.isArray(repeat);let missed=false;
+  right.classList.add('tacticsCard');right.replaceChildren();
+  const heading=elem('header',null,right,'tacticsHead');
+  elem('span','♞',heading,'tacticsMark');
+  const titles=elem('div',null,heading);elem('small',race?'TIMED CHALLENGE':survival?'THREE LIVES':practicing?'RETRY':'PUZZLE TRAINING',titles);
+  elem('h2',race?'Puzzle race':survival?'Survival Run':'Tactics',titles);
+  const metrics=elem('div',null,right,'tacticsMetrics');
+  const difficulty=elem('div',null,metrics);elem('small','Puzzle rating',difficulty);elem('strong',rating||'Mate in one',difficulty);
+  const session=elem('div',null,metrics);elem('small','Solved this session',session);const total=elem('strong',String(run),session);
+  const progressBar=elem('progress',null,right);progressBar.max=Math.floor(sequence.length/2);progressBar.value=0;progressBar.setAttribute('aria-label','Combination progress');
+  const status=elem('strong','Find the best move',right,'tacticsPrompt'),stats=elem('small','',right,'tacticsStats');status.role='status';
+  const primary=elem('div',null,right,'tacticsActions'),modes=elem('div',null,right,'tacticsModes');
+  const gradeAttempt=puzzleGuide(left,c);
+  const hint=btn(primary,'Show hint',()=>{
+   const sq=sequence[i].slice(0,2),cell=left.querySelector('[aria-label^="'+sq+' "]');
+   cell?.classList.add('hintSquare');status.textContent='Try moving the piece on '+sq+'.';
+   missed=true;recordAttempt(false);
+  });hint.hidden=race||survival;
+  elem('small','TRAINING MODES',modes);
+  const mode=(title,description,fn)=>{const b=btn(modes,'',fn);elem('strong',title,b);elem('small',description,b);return b;};
+  if(!race&&!survival){mode('Puzzle battle','Challenge a friend on the same positions',createBattle);mode('Opening lab','Practice either side against Stockfish',()=>location.href='/?tab=review&opening=1');mode('Download offline pack','50 standalone puzzles · Unrated',downloadPack);}
+  else modes.hidden=true;
   if(owner.name&&!race&&!survival){elem('section',null,right,'trainingProgress');paintProgress();}
   let rated=false;
   function recordAttempt(solved){
@@ -358,28 +397,28 @@ async function puzzleScreen(survival=false,race=false){
    const theme=moves.some(m=>m?.san.endsWith('#'))?'Mate':moves.some(m=>m?.promotion)?'Promotion':moves.some(m=>m?.san.endsWith('+'))?'Check':moves.some(m=>m?.captured)?'Capture':'Other';
    syncTraining({},{id,rating:Number(rating),solved,theme});
   }
-  const score=()=>stats.textContent=survival?'Solved '+run+' · Lives '+lives:'Puzzle '+id;score();
+  const score=()=>{total.textContent=String(run);progressBar.value=Math.floor(i/2);hint.disabled=over;stats.textContent=survival?'♥ '.repeat(lives)+' · '+lives+' lives left':over?'Combination complete':'Move '+Math.ceil(i/2)+' of '+progressBar.max;};score();
   if(race){
    end||=Date.now()+180000;clearInterval(timer);
    const update=()=>{if(epoch!==puzzleEpoch)return clearInterval(timer);if(Date.now()>=end)return finishRace();stats.textContent=clockText(end-Date.now())+' remaining · '+run+' solved';};
    timer=setInterval(update,200);update();
   }
   mini(left,c,async m=>{if(race&&Date.now()>=end)return finishRace();if(over)return;const u=m.from+m.to+(m.promotion||'');if(u!==sequence[i]&&!(m.san.endsWith('#')&&i===sequence.length-1)){missed=true;recordAttempt(false);const saved=retries();saved[id]={row:fresh,level:0,due:Date.now()};saved[id].updated=Date.now();localStorage.setItem(retryKey,JSON.stringify(saved));syncTraining({[id]:saved[id]});
-   gradeAttempt(m,false,false,survival&&lives===1);status.textContent='Try a different move.';if(survival&&!--lives){over=true;status.textContent='Run finished. You solved '+run+'.';btn(right,'New run',()=>puzzleScreen(true));}score();return;}
+   gradeAttempt(m,false,false,survival&&lives===1);status.textContent='Try a different move.';if(survival&&!--lives){over=true;status.textContent='Run finished. You solved '+run+'.';btn(primary,'New run',()=>puzzleScreen(true));}score();return;}
    gradeAttempt(m,true,i+2>=sequence.length);moveCue(m.san);c.move(m);i++;if(i<sequence.length){uci(c,sequence[i++]);}
    if(i>=sequence.length){over=true;recordAttempt(true);run++;if(race){status.textContent='Solved.';return puzzle();}status.textContent='Solved.';
     if(practicing){const saved=retries(),level=missed?0:Math.min(4,(saved[id]?.level||0)+1),days=[1,2,4,7,14][level];saved[id]={row:fresh,level,due:Date.now()+days*86400000};saved[id].updated=Date.now();localStorage.setItem(retryKey,JSON.stringify(saved));syncTraining({[id]:saved[id]});status.textContent='Solved. Practice again in '+days+' day'+(days===1?'':'s')+'.';}
-    btn(right,'Next fresh puzzle',()=>puzzle());}else status.textContent='Continue the combination.';score();
+    hint.hidden=true;primary.replaceChildren();btn(primary,'Next puzzle →',()=>puzzle()).className='primary';}else status.textContent='Continue the combination.';score();
   },c.turn()==='b');
-  if(race){btn(right,'Skip puzzle',()=>puzzle());btn(right,'End race',finishRace);}else if(!survival){
-   btn(right,'3-minute puzzle race',()=>puzzleScreen(false,true));
+  if(race){btn(primary,'Skip puzzle',()=>puzzle());btn(right,'End race',finishRace);}else if(!survival){
+   mode('Puzzle race','Solve as many as you can in 3 minutes',()=>puzzleScreen(false,true));
    if(practicing)elem('strong','Retry practice',right);
-   btn(right,'Practice missed tactics',()=>{
+   mode('Missed tactics','Retry positions due for practice',()=>{
     const due=Object.values(retries()).filter(x=>x.due<=Date.now()).sort((a,b)=>a.due-b.due);
     if(!due.length){noticeHub('No missed tactics are due yet.');return;}
     noticeHub('');return puzzle(due[0].row);
    });
-   btn(right,'My game puzzles',async()=>{const a=await profile();if(!a.practice?.length)bad('Save a turning point after analyzing one of your games while signed in.');const p=a.practice[Math.floor(Math.random()*a.practice.length)],cc=new Chess(p.fen);hub.replaceChildren();const pane=panel('From your games');const gradePersonal=puzzleGuide(pane,cc);let solved=false;mini(pane,cc,m=>{if(solved)return;gradePersonal(m,m.san===p.san,m.san===p.san);if(m.san!==p.san){noticeHub('Try another move.');return;}cc.move(m);solved=true;noticeHub('Solved.');},cc.turn()==='b');btn(pane,'Back to tactics',()=>puzzle());});btn(right,'Skip puzzle',()=>puzzle());btn(right,'Start Survival Run',()=>puzzleScreen(true));}else link(right,'Back to puzzles','/?tab=puzzles');
+   mode('My game puzzles','Replay turning points from your games',async()=>{const a=await profile();if(!a.practice?.length)bad('Save a turning point after analyzing one of your games while signed in.');const p=a.practice[Math.floor(Math.random()*a.practice.length)],cc=new Chess(p.fen);hub.replaceChildren();const pane=panel('From your games');const gradePersonal=puzzleGuide(pane,cc);let solved=false;mini(pane,cc,m=>{if(solved)return;gradePersonal(m,m.san===p.san,m.san===p.san);if(m.san!==p.san){noticeHub('Try another move.');return;}cc.move(m);solved=true;noticeHub('Solved.');},cc.turn()==='b');btn(pane,'Back to tactics',()=>puzzle());});btn(primary,'Skip puzzle',()=>puzzle());mode('Survival Run','Keep solving until you lose three lives',()=>puzzleScreen(true));}else link(right,'Back to puzzles','/?tab=puzzles');
  }return puzzle();
 }
 async function community(){
@@ -439,7 +478,7 @@ if(!selectedTab){
  const report=btn($('room'),'Report a game issue',async()=>{if(!game?.color)bad('Join a game first.');const reason=prompt('Reason: Fair play, Abuse, or Game issue','Game issue');if(!reason)return;try{await call('report',{id,reason});note('Your report was recorded.');}catch(e){note(e.message);}});report.style.fontSize='.85rem';report.hidden=true;setInterval(()=>{report.hidden=!(game?.color&&game.names?.[game.color]);},500);
 }
 if(selectedTab){
- const screens={profile:accountScreen,review:reviewScreen,puzzles:()=>puzzleScreen(query.get("survival")==="1"),clubs:community};
+ const screens={profile:accountScreen,review:reviewScreen,puzzles:()=>query.has('battle')?battleScreen(query.get('battle')):puzzleScreen(query.get('survival')==='1'),clubs:community};
  (screens[selectedTab]||accountScreen)().catch(e=>{noticeHub(e.message);});
 }
 $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';});
@@ -448,3 +487,5 @@ $('fullReview').onclick=()=>{location.href='/?tab=review&gameId='+id;};
 if(!selectedTab)setInterval(()=>{if(game?.expected&&!game.direct&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';},500);
 
 
+
+call('profile').then(a=>{if(a.visibility?.presence){const ping=()=>{if(!document.hidden)call('heartbeat').catch(()=>{});};ping();setInterval(ping,60000);}}).catch(()=>{});

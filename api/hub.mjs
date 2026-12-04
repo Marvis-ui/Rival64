@@ -1,3 +1,4 @@
+import {battle} from '../lib/battles.mjs';
 import {googleClient,googleStart,googleLogin} from '../lib/google.mjs';
 import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
 import {user,auth,profile,remember,logout,findPlayer,setUsername,displayName,reservePuzzle} from '../lib/accounts.mjs';
@@ -12,6 +13,61 @@ export default wrapper(async(req,res,b)=>{
  if(['register','login'].includes(action))return auth(action,b,res);
  if(action==='logout')return logout(req,res);
  const name=await user(req);
+ if(action.startsWith('class-')){
+  if(!name)fail('Sign in to join a classroom.',401);
+  if(action==='class-new'){
+   const c=new Chess();if(!c.load(b.fen)||c.game_over())fail('Choose a playable position.');
+   const id=uuid();await change('class/'+id,()=>({host:name,fen:c.fen(),lines:{},open:false}));return {id};
+  }
+  if(!gameId(b.id))fail('Invalid classroom link.');
+  const key='class/'+b.id;
+  const room=action==='class-get'?(await read(key))?.value:await change(key,r=>{
+   if(!r)fail('Classroom unavailable.');
+   if(action==='class-reveal'&&name===r.host)r.open=true;
+   else if(action==='class-submit'&&!r.open){
+    if(!Array.isArray(b.line)||!b.line.length||b.line.length>12)fail('Choose 1–12 moves.');
+    const c=new Chess(r.fen);for(const m of b.line)if(typeof m!=='string'||!c.move(m))fail('Invalid continuation.');
+    r.lines[name]=c.history();
+   }else fail('This action is unavailable.');
+   return r;
+  });
+  if(!room)fail('Classroom unavailable.');
+  const lines=Object.entries(room.lines);
+  return {fen:room.fen,host:name===room.host,open:room.open,count:lines.length,lines:await Promise.all(lines.filter(([n])=>room.open||n===name).map(async ([n,line])=>({player:await displayName(n),line})))};
+ }
+ if(action.startsWith('battle-'))return battle(action,b,name);
+ if(action==='collection'){
+  if(!name)fail('Sign in first.',401);
+  const data=await change('collection/'+name,old=>{
+   const state=old||{stars:[],best:0};
+   const ids=new Set(state.stars);
+   for(const id of b.importIds||[])if(gameId(id))ids.add(id);
+   if(gameId(b.id)){if(b.favorite)ids.add(b.id);else ids.delete(b.id);}
+   const best=Math.max(state.best,Number.isInteger(b.best)&&b.best<10000?b.best:0);
+   if(old&&best===old.best&&!b.id&&!b.importIds?.length)return;
+   return {stars:[...ids],best};
+  });return data;
+ }
+ if(['visibility','directory','heartbeat'].includes(action)){
+  if(!name)fail('Sign in first.',401);
+  const me=await profile(name);
+  if(action==='directory'){
+   const term=String(b.term||'').trim().toLowerCase();
+   if(term.length<2)fail('Enter at least two characters.');
+   const list=Object.values((await read('directory/players'))?.value||{}).filter(x=>x.username.toLowerCase().includes(term)).slice(0,20).map(x=>x.username);
+   try{const exact=await displayName(await findPlayer(term));if(!list.includes(exact))list.unshift(exact);}catch{}
+   return {list};
+  }
+  if(action==='heartbeat'){
+   if((await read('visibility/'+name))?.value?.presence)await change('presence/'+name,()=>({at:Date.now()}));
+   return {};
+  }
+  if(!me.username)fail('Choose a username first.');
+  const settings={listed:!!b.listed,presence:!!b.presence,alerts:!!b.alerts};
+  await change('visibility/'+name,()=>settings);
+  await change('directory/players',d=>{d??={};if(settings.listed)d[name]={username:me.username};else delete d[name];return d;});
+  return settings;
+ }
  if(['edit-profile','preferences','player','friends','friend','challenge','invites'].includes(action)){
   if(!name)fail('Sign in first.',401);
   const me=await profile(name);if(me.needsName)fail('Choose your username first.');
@@ -24,7 +80,7 @@ export default wrapper(async(req,res,b)=>{
    await change('users/'+name,a=>({...a,card}));return {};
   }
   const pair=id=>'friends/'+[name,id].sort().join('-');
-  const relation=r=>r?.accepted?'friends':r?.from===name?'sent':r?.from?'received':'none';
+  const relation=r=>r?.blocked?(r.blocked===name?'blocked':'unavailable'):r?.accepted?'friends':r?.from===name?'sent':r?.from?'received':'none';
   if(action==='friends')return {list:(await Promise.all(me.contacts.map(async id=>({username:await displayName(id),state:relation((await read(pair(id)))?.value)})))).filter(x=>x.state!=='none')};
   if(action==='invites'){
    const ids=(await read('invites/'+name))?.value?.ids||[];
@@ -43,10 +99,12 @@ export default wrapper(async(req,res,b)=>{
    for(const owner of [name,id])await change('invites/'+owner,x=>({ids:[room,...(x?.ids||[])].slice(0,24)}));
    return {room};
   }
-  if(action==='player'){const a=await profile(id);return {username:a.username,card:a.card,ratings:a.ratings,joined:a.joined,state:id===name?'self':relation((await read(pair(id)))?.value)};}
+  if(action==='player'){const a=await profile(id),visible=(await read('visibility/'+id))?.value?.presence;return {online:!!visible&&Date.now()-((await read('presence/'+id))?.value?.at||0)<120000,username:a.username,card:a.card,ratings:a.ratings,joined:a.joined,state:id===name?'self':relation((await read(pair(id)))?.value)};}
   if(id===name)fail('Choose another player.');
   await Promise.all([remember(name,'contacts',id),remember(id,'contacts',name)]);
   await change(pair(id),r=>{
+   if(r?.blocked&&r.blocked!==name)fail('Contact unavailable.');
+   if(b.op==='block')return {blocked:name};
    if(b.op==='remove')return {};
    if(b.op==='accept'&&relation(r)==='received')return {accepted:true};
    if(b.op==='request'&&relation(r)==='none')return {from:name};
@@ -94,7 +152,7 @@ export default wrapper(async(req,res,b)=>{
  }
  if(action==='google-start')return googleStart(req,res);
  if(action==='google-login')return googleLogin(req,res,b,name);
- if(action==='profile')return {...await profile(name),googleClientId:googleClient()};
+ if(action==='profile')return {...await profile(name),visibility:name?(await read('visibility/'+name))?.value||{}:{},googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
  if(action==='report'){
   if(!name||!gameId(b.id)||!['Fair play','Abuse','Game issue'].includes(b.reason))fail('Sign in and select a reason.');

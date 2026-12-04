@@ -128,3 +128,26 @@ main>section:not([hidden]){margin-bottom:28px}
 .trainingProgress{padding:16px 0;margin:12px 0;border-block:1px solid var(--line);line-height:1.55}.trainingProgress strong{color:#9edcc5;font-size:19px}.trainingProgress p{font-size:13px;color:var(--muted)}
 
 .liveBoardLink{display:block;padding:14px;margin:8px 0;background:var(--surface2);border-radius:8px}
+
+#hub .tacticsCard{padding:0;overflow:hidden;background:#202427}
+.tacticsHead{display:flex;align-items:center;gap:14px;padding:22px;background:linear-gradient(110deg,#34302d,#222629);border-bottom:1px solid var(--line)}
+.tacticsMark{font-size:36px;line-height:50px;text-align:center;width:50px;border-radius:13px;background:#ff9c72;color:#201915}
+.tacticsHead small,.tacticsModes>small{color:#ffb390;font-size:11px;font-weight:800;letter-spacing:1.4px}
+#hub .tacticsHead h2{margin:3px 0 0;font-size:24px}
+.tacticsMetrics{display:grid;grid-template-columns:1fr 1fr;padding:18px 20px;gap:12px}
+.tacticsMetrics strong,.tacticsModes button small{display:block;margin-top:5px}
+.tacticsMetrics strong{font-size:23px}
+.tacticsMetrics small,.tacticsModes button small,.tacticsStats{color:#bec6cb;font-weight:400}
+.tacticsCard progress{display:block;width:calc(100% - 40px);height:7px;margin:0 20px 18px;accent-color:#ff996c}
+.tacticsPrompt,.tacticsStats{display:block;margin:5px 20px}
+.tacticsActions{display:flex;gap:8px;padding:14px 20px 20px}
+#hub .tacticsCard button{margin:0;width:100%}
+.tacticsModes{padding:18px 20px;border-top:1px solid var(--line)}
+#hub .tacticsModes button{position:relative;text-align:left;padding:14px 24px 14px 0;border:0;border-bottom:1px solid #ffffff14;border-radius:0;background:none;box-shadow:none;white-space:normal}
+.tacticsModes button:after{content:'›';position:absolute;right:4px;top:30%;font-size:22px;color:#ffae85}
+#hub .tacticsModes button:hover{background:#ffffff09}
+.tacticsCard .trainingProgress{margin:0;padding:18px 20px;font-size:14px}
+.hintSquare{outline:5px solid #ffae38!important;outline-offset:-5px}
+@media(prefers-contrast:more){.sq.selected,.sq.last,.sq.target{outline:4px solid #ff0!important;outline-offset:-5px;box-shadow:inset 0 0 0 7px #111!important}}
+
+.comparisonGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.comparisonGrid section{min-width:0;overflow-wrap:anywhere}.comparisonGrid .pieceArt{pointer-events:none}

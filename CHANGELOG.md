@@ -1,0 +1,25 @@
+# Rival64 changes
+
+## Training update
+- Redesigned tactics, hints, session progress and offline packs.
+- Friend puzzle battles, opening practice and shared classroom analysis.
+- Engine alternatives, sacrifice checks and opening transpositions.
+- Player search, recent activity, request blocking and account sync for favorites and race records.
+
+## Implemented in the match update
+- Removed resumable local games. Leaving an active bot match forfeits it. Completed history remains available.
+- Swiss events for 2–16 entrants, live event board links and head-to-head records under Stats.
+- Signed-in puzzle ratings, first-attempt results by theme and synced missed tactics. Training ratings are self-reported practice estimates and separate from competitive ratings.
+- Expanded the opening book and added legal-line and Swiss pairing tests.
+- Timed solo puzzle races, unified match history, differentiated bots and audible opening deadlines.
+- Permanent usernames, profile cards, public profile lookup by exact username, mutual friends and private timed challenges.
+- Signed-in board settings saved to the account.
+- Unique account usernames, fixed nine-point decisive results, searchable history and local favorites.
+- Shared fresh puzzle rotation across normal and Survival modes, generated mate fallback, optional spaced retries on this device and larger boards.
+- Live move navigation, replay to current position, Back to undo a queued move, and promotion artwork matching the board.
+- Ten seconds per player for the opening move in timed online games. Aborts do not change ratings.
+- Rating forecasts, connection retry countdown and printable tournament pairings.
+- Auto color assignment, optional strict matchmaking colors and bot side selection.
+- Ordered premoves with cancellation, optional auto-queen, draw offers and early aborts.
+- Captures, material balance, arrow keys and a board focus view.
+

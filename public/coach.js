@@ -115,12 +115,31 @@ const grades={Brilliant:['!!','#42d4bf'],Great:['!','#68bcff'],Miss:['×','#ff92
 const points={p:1,n:3,b:3,r:5,q:9,k:0};
 // Smooth out large engine swings when the outcome is already decisive.
 function expectedScore(cp){return 1/(1+Math.exp(-cp/250));}
+let knownOpenings;
+function bookPosition(fen){
+ const key=f=>f.split(' ').slice(0,4).join(' ');
+ if(!knownOpenings){
+  knownOpenings=new Set();
+  for(const line of openings){const c=new Chess();for(const san of line.split(' ')){if(!c.move(san))break;knownOpenings.add(key(c.fen()));}}
+ }
+ return knownOpenings.has(key(fen));
+}
+async function verifyOffer(worker,board,move,score){
+ if(score< -30||score>=500||points[move.piece]<3)return false;
+ const captures=board.moves({verbose:true}).filter(r=>r.to===move.to&&r.captured&&points[r.captured]-(points[move.captured]||0)>=3);
+ if(!captures.length)return false;
+ for(const take of captures){
+  const c=new Chess(board.fen());c.move(take);
+  if(c.game_over()||c.moves({verbose:true}).some(m=>m.to===take.to&&points[m.captured]>=points[take.captured]))return false;
+  const reply=await worker.evaluate(c.fen(),'depth 11');
+  if(reply.score< -30||expectedScore(score)-expectedScore(reply.score)>.06)return false;
+ }
+ return true;
+}
 function gradeMove(board,move,best,loss,book,score,previous){
  if(book)return 'Book';
  const opportunity=previous&&previous.loss>=.1;
  if(move.san===best||loss<.02){
-  const offered=board.moves({verbose:true}).some(reply=>reply.to===move.to&&reply.captured&&points[reply.captured]-(points[move.captured]||0)>=3);
-  if(offered&&score>=-30&&score<500)return 'Brilliant';
   if(opportunity){
    const prior=previous.side==='w'?-previous.before:previous.before;
    if((prior<=-160&&score>=-40)||(prior<110&&score>=180))return 'Great';
@@ -132,7 +151,7 @@ function gradeMove(board,move,best,loss,book,score,previous){
 }
 function evalText(value){return Math.abs(value)>=9900?(value>0?'White mates':'Black mates'):(value>0?'+':'')+(value/100).toFixed(2);}
 async function analyzeLine(data,progress){
- const key='r64-analysis-3:'+JSON.stringify(data);
+ const key='r64-analysis-4:'+JSON.stringify(data);
  try{const cached=JSON.parse(sessionStorage.getItem(key));if(cached?.length===data.moves.length){cached.forEach(progress);return cached;}}catch{}
  const board=new Chess(data.fen),worker=engine(),rows=[];
  try{
@@ -141,11 +160,20 @@ async function analyzeLine(data,progress){
    const fen=board.fen(),side=board.turn(),best=uci(new Chess(fen),before.best),move=board.move(data.moves[i]);
    const after=board.game_over()?{score:board.in_checkmate()?-10000:0}:await worker.evaluate(board.fen());
    const loss=move.san===best?.san?0:Math.max(0,expectedScore(before.score)-expectedScore(-after.score));
-   const prefix=data.moves.slice(0,i+1).join(' ');
-   const book=data.fen===new Chess().fen()&&openings.some(line=>(line+' ').startsWith(prefix+' '));
-   const grade=gradeMove(board,move,best?.san,loss,book,-after.score,rows.at(-1));
+   const book=i<18&&data.fen===new Chess().fen()&&bookPosition(board.fen());
+   let grade=gradeMove(board,move,best?.san,loss,book,-after.score,rows.at(-1)),alternative='';
+   if(!book&&move.san===best?.san){
+    const choices=new Chess(fen).moves({verbose:true}).filter(m=>m.san!==move.san);
+    if(choices.length){
+     const alt=await worker.evaluate(fen,'depth 8 searchmoves '+choices.map(m=>m.from+m.to+(m.promotion||'')).join(' '));
+     const other=choices.find(m=>m.from+m.to+(m.promotion||'')===alt.best);
+     if(other){alternative=' Next choice: '+other.san+' ('+evalText(side==='w'?alt.score:-alt.score)+').';
+      if(expectedScore(before.score)-expectedScore(alt.score)>.17)grade='Great';}
+     if(await verifyOffer(worker,board,move,-after.score))grade='Brilliant';
+    }
+   }
    const sign=side==='w'?1:-1;
-   const row={i,side,fen,move,best,grade,loss,before:sign*before.score,after:-sign*after.score,reply:after.best?uci(new Chess(board.fen()),after.best)?.san:null};
+   const row={i,side,fen,move,best,grade,alternative,loss,before:sign*before.score,after:-sign*after.score,reply:after.best?uci(new Chess(board.fen()),after.best)?.san:null};
    rows.push(row);progress(row);before=after;
   }
   try{sessionStorage.setItem(key,JSON.stringify(rows));}catch{}
@@ -230,7 +258,7 @@ function mountReview(right,place,data,go,position,variation){
   fill.style.height=(50+47*Math.tanh(score/400))+'%';bar.title=evalText(score);
   if(!row){title.textContent=ply?'Analyzing this move…':'Starting position';detail.textContent=rows.length?'Select a move or jump to the biggest swing.':'Stockfish is working through the moves.';return;}
   title.textContent=grades[row.grade][0]+' '+row.move.san+' · '+row.grade;
-  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'');
+  detail.textContent='White evaluation '+evalText(row.before)+' → '+evalText(row.after)+'. '+(row.best?.san===row.move.san?'Stockfish also chose this move.':'Stockfish preferred '+row.best?.san+'.')+(row.reply?' The strongest reply is '+row.reply+'.':'')+(row.alternative||'');
   const cell=place.querySelector('[aria-label^="'+row.move.to+' "]');if(cell){cell.classList.add('reviewMark');cell.dataset.grade=grades[row.grade][0];cell.style.setProperty('--grade',grades[row.grade][1]);}
  }
  analyzeLine(data,row=>{
