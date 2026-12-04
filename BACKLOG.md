@@ -1,7 +1,7 @@
 # Rival64 product backlog
 
 ## Faster play
-- Test queued moves across reconnects.
+- Test queued moves during prolonged mobile network outages. Same-tab reload was verified with two local browser sessions.
 - Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
 - Test keyboard navigation with screen readers.
 

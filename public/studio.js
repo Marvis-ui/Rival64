@@ -7,7 +7,7 @@ const palettes={
  rose:['Rose','#f8e1e6','#b48292'],ice:['Glacier','#e1eff5','#8daec5'],olive:['Olive','#e9e5bc','#939263']
 };
 const sets={cburnett:'Classic',merida:'Merida',mpchess:'MP Chess',rhosgfx:'Rhos',shapes:'Shapes',papercut:'Papercut',totoy:'Totoy',carved:'Carved',faceted:'Faceted',notation:'Letter tiles'};
-const defaults={queueSide:"auto",autoQueen:false,premoves:true,startSound:true,boardPalette:'sage',pieceSet:'cburnett',soundSet:'board',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
+const defaults={botPace:"1400",queueSide:"auto",autoQueen:false,premoves:true,startSound:true,boardPalette:'sage',pieceSet:'cburnett',soundSet:'board',texture:'flat',highlight:'#eab46c',speed:'165',volume:65,gameSound:true,pieceScale:'90%',showLast:true,showCoords:true,showTargets:true,animatePieces:true};
 let saved={...defaults};
 try{Object.assign(saved,JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}'));if(!('gameSound' in JSON.parse(localStorage.getItem('rival64-board-prefs')||'{}')))saved.gameSound=localStorage.getItem('r64-sound')!=='off';}catch{}
 if(saved.studioVersion!==3||!Array.from($('soundSet').options).some(o=>o.value===saved.soundSet))saved.soundSet='board';
@@ -17,9 +17,10 @@ const switches=['autoQueen','premoves','startSound','showLast','showCoords','sho
 function button(parent,label,fn){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b;
 }
+$('botPace').onchange=()=>update('botPace',$('botPace').value);
 $('queueSide').onchange=()=>update('queueSide',$('queueSide').value);
 function applyStudio(){
- $('queueSide').value=draft.queueSide;$('autoQueen').checked=draft.autoQueen;
+ $('botPace').value=draft.botPace;$('queueSide').value=draft.queueSide;$('autoQueen').checked=draft.autoQueen;
  const root=document.documentElement;
  const colors=palettes[draft.boardPalette]||['Custom',draft.lightTile||'#ece3cf',draft.darkTile||'#768d83'];
  root.style.setProperty('--tile',colors[1]);root.style.setProperty('--deep',colors[2]);root.style.setProperty('--pieceSize',draft.pieceScale);

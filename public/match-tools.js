@@ -23,29 +23,55 @@ function queuedMoves(){
 function projectedPiece(square){
  let piece=displayed.get(square);
  for(const m of queuedMoves()){
+  if(m.type==='k'&&m.from[0]==='e'&&['c','g'].includes(m.to[0])&&m.from[1]===m.to[1]){
+   const short=m.to[0]==='g',rank=m.from[1];
+   if(square===(short?'h':'a')+rank)piece=null;
+   if(square===(short?'f':'d')+rank)piece={color:playerSide(),type:'r'};
+  }
   if(m.from===square)piece=null;
   if(m.to===square)piece={color:playerSide(),type:m.type};
  }
  return piece;
 }
+function possiblePremove(from,to){
+ const piece=projectedPiece(from);
+ if(!piece||piece.color!==playerSide()||projectedPiece(to)?.color===piece.color)return false;
+ const dx=Math.abs(from.charCodeAt(0)-to.charCodeAt(0)),dy=Number(to[1])-Number(from[1]),y=Math.abs(dy);
+ switch(piece.type){
+  case 'p':{const forward=piece.color==='w'?dy:-dy;return forward===1&&dx<=1||forward===2&&!dx&&from[1]===(piece.color==='w'?'2':'7');}
+  case 'n':return dx*y===2;
+  case 'k':return Math.max(dx,y)===1||from[0]==='e'&&dx===2&&!y;
+  case 'r':return !dx||!y;
+  case 'b':return dx===y;
+  case 'q':return !dx||!y||dx===y;
+ }
+ return false;
+}
 async function queuePremove(square){
  const piece=projectedPiece(square);
  if(piece?.color===playerSide()){selected=selected===square?null:square;draw();return;}
  if(!selected)return;
+ if(!possiblePremove(selected,square)){note('Choose a reachable square for this piece.');return;}
  const from=selected,position=displayed.fen();selected=null;
  const type=projectedPiece(from)?.type;if(!type)return;
  const promotes=type==='p'&&/[18]$/.test(square);
  const promotion=promotes?await promote():'q';
- if(!promotion||!canQueue()||position!==displayed.fen())return;
+ if(!promotion)return;
+ if(position!==displayed.fen()&&displayed.turn()===playerSide()&&!pendingMove){
+  const legal=displayed.moves({square:from,verbose:true}).find(m=>m.to===square&&m.promotion===promotion);
+  if(legal){if(game)await action('move',{from,to:square,promotion,ply:game.moves.length});else if(playLocalMove({from,to:square,promotion})){draw();scheduleBot();}}
+  return;
+ }
+ if(!canQueue()||position!==displayed.fen())return;
  const move={from,to:square,promotion,type:promotes?promotion:type};
  const tail=queuedMoves().at(-1);if(tail)tail.next=move;else pendingMove=move;draw();
 }
 async function runPremove(){
- if(!pendingMove||changing||!$('premoves').checked||displayed.turn()!==playerSide())return;
+ if(!pendingMove||review!==null||changing||!$('premoves').checked||displayed.turn()!==playerSide())return;
  const {from,to,promotion,next}=pendingMove,move={from,to,promotion};pendingMove=next||null;selected=null;
  if(!displayed.moves({square:move.from,verbose:true}).some(m=>m.to===move.to&&(!m.promotion||m.promotion===move.promotion))){pendingMove=null;draw();note('Premove cancelled. The position changed.');return;}
  if(game)await action('move',{...move,ply:game.moves.length});
- else if(!finishedLocal()){const played=playLocalMove(move);draw();glide(played);scheduleBot();}
+ else if(!finishedLocal()){const played=playLocalMove(move);draw();if(played)glide(played);scheduleBot();}
 }
 let announcedMatch='';
 function showTurn(){
@@ -67,6 +93,7 @@ function showTurn(){
  }
  if(pendingMove){
   const list=queuedMoves();
+  banner.append(document.createTextNode('Queued · '));
   list.forEach((m,i)=>{
    const cancel=document.createElement('button');cancel.textContent=(i+1)+'. '+m.from+' → '+m.to+' ×';
    cancel.title='Cancel this and later premoves';
@@ -84,7 +111,7 @@ addEventListener('DOMContentLoaded',()=>{
  function reset(){drag?.ghost?.remove();drag=null;}
  board.addEventListener('pointerdown',e=>{
    const cell=e.target.closest('[data-square]');if(!cell||e.button!==0||review!==null)return;
-   const square=cell.dataset.square,piece=displayed.get(square);
+   const square=cell.dataset.square,piece=canQueue()?projectedPiece(square):displayed.get(square);
    if(!piece||piece.color!==playerSide()||piece.color!==displayed.turn()&&!canQueue()||game&&game.phase!=='playing')return;
    reset();suppress=false;drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,square,cell};
  });
@@ -102,7 +129,7 @@ addEventListener('DOMContentLoaded',()=>{
    if(!drag||drag.pointer!==e.pointerId)return;
    if(drag.ghost){const square=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board [data-square]')?.dataset.square;
      suppress=true;setTimeout(()=>{suppress=false;},0);
-     if(square&&square!==drag.square)choose(square);else {selected=null;draw();}
+     if(square&&square!==drag.square&&(canQueue()?projectedPiece(drag.square):displayed.get(drag.square))?.color===playerSide()){selected=drag.square;choose(square);}else {selected=null;draw();}
    }reset();
  });
  board.addEventListener('pointerleave',()=>{if(!drag?.ghost)reset();});
@@ -112,3 +139,19 @@ addEventListener('DOMContentLoaded',()=>{
 
 
 
+
+function saveQueue(){
+ if(!game?.color)return;
+ try{
+  const key='r64-queue:'+game.id;
+  if(!pendingMove||game.phase!=='playing')sessionStorage.removeItem(key);
+  else sessionStorage.setItem(key,JSON.stringify({side:game.color,moves:game.moves,queue:pendingMove}));
+ }catch{}
+}
+function restoreQueue(g){
+ if(!g.color||g.phase!=='playing'||!$('premoves').checked)return;
+ try{
+  const saved=JSON.parse(sessionStorage.getItem('r64-queue:'+g.id));
+  if(saved?.side===g.color&&g.moves.length-saved.moves.length===(g.turn===g.color?1:0)&&saved.moves.every((m,i)=>g.moves[i]===m))pendingMove=saved.queue;
+ }catch{}
+}

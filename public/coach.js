@@ -90,18 +90,22 @@ function practicalMove(position,level,random=Math.random){
 function scheduleBot(){
  stopBot();
  if(playMode!=='bot'||!botStarted||finishedLocal()||local.turn()===(botColor))return;
+ const pace=Number($('botPace').value)||1400;
+ const wait=botClock?Math.min(pace,Math.max(100,remainingBot(local.turn())/10)):pace;
+ const readyAt=performance.now()+wait;
  botTimer=setTimeout(async()=>{
   const level=Number($('difficulty').value),practical=level===0||(level===1&&Math.random()<.33),worker=practical?{end(){}}:engine();botSearch=worker;
   try{
    const budget=botClock?Math.max(50,Math.min(4000,Math.floor(remainingBot(local.turn())/24))):4000;
    const result=practical?practicalMove(local,level):await worker.evaluate(local.fen(),'depth '+[0,4,10,20][level]+' movetime '+Math.min(budget,[0,180,850,4000][level]));
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,readyAt-performance.now())));
    if(worker!==botSearch)return;
    const san=result.best;
    const move=playLocalMove(practical?result:{from:san.slice(0,2),to:san.slice(2,4),promotion:san[4]||'q'});if(!move)return;
-   selected=null;if(finishedLocal()){pendingMove=null;stopPlayback();review=null;}draw();if(review===null)glide(move);if(pendingMove)queueMicrotask(runPremove);
+   if(finishedLocal()||local.get(selected||"")?.color!==botColor)selected=null;if(finishedLocal()){pendingMove=null;stopPlayback();review=null;}draw();if(review===null)glide(move);if(pendingMove)queueMicrotask(runPremove);
   }catch(error){if(worker===botSearch){note('Bot interrupted. Retry the move.');const retry=document.createElement('button');retry.textContent='Retry bot';retry.onclick=()=>{note('');scheduleBot();};$('notice').append(retry);}}
   finally{worker.end();if(worker===botSearch)botSearch=null;}
- },160);
+ },20);
 }
 document.getElementById('startBot').onclick=startBotGame;
 setInterval(tickBot,125);

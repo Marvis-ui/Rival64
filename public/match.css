@@ -119,3 +119,8 @@ main>section:not([hidden]){margin-bottom:28px}
 @media(max-width:650px){#hub .playerHero{grid-template-columns:78px minmax(0,1fr);gap:12px;padding:14px 14px 0}.playerHero>div:nth-child(3){grid-column:1/-1}.ratingCards section{padding:10px}.ratingCards span{float:none;display:block;font-size:20px}.ratingCards strong{font-size:21px}.profileTabs button{padding:12px}}
 
 #deadline:not([hidden]){background:#53251d;color:#ffd8bd;border:1px solid #ed8755;font-variant-numeric:tabular-nums}
+
+#board .sq.premoved{background:#5278ab!important;outline:2px solid #b3e4ff;outline-offset:-2px}
+.queueOrder{position:absolute;top:2px;right:2px;z-index:4;border-radius:50%;min-width:1.55em;padding:.18em;background:#072644;color:#fff;font:bold clamp(10px,1vw,16px) system-ui;pointer-events:none}
+#turnBanner:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px;background:#19394f;color:#e1f6ff}
+#turnBanner:before{display:none}
