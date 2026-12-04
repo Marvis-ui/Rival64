@@ -53,6 +53,28 @@ export default wrapper(async(req,res,b)=>{
    fail('Request changed. Refresh the profile.',409);
   });return {};
  }
+ if(action==='training'){
+  if(!name)fail('Sign in first.',401);
+  const key='progress/'+name;
+  const state=await change(key,old=>{
+   const data=old||{rating:1200,results:{},retries:{},themes:{}};
+   let dirty=false;
+   for(const [id,v] of Object.entries(b.retries||{})){
+    if(!/^[a-zA-Z0-9_]{3,32}$/.test(id)||Object.hasOwn(Object.prototype,id)||!Array.isArray(v?.row)||v.row[0]!==id||typeof v.row[1]!=='string'||typeof v.row[2]!=='string'||!Number.isFinite(v.due)||!Number.isInteger(v.level))continue;
+    if(!data.retries[id]||Number(v.updated||0)>Number(data.retries[id].updated||0)){data.retries[id]=v;dirty=true;}
+   }
+   const r=b.result;
+   if(r&&/^[a-zA-Z0-9]{3,16}$/.test(r.id)&&!data.results[r.id]&&Number.isInteger(r.rating)&&r.rating>0&&r.rating<5000){
+    const expected=1/(1+10**((r.rating-data.rating)/400));
+    data.rating=Math.max(100,data.rating+Math.round(32*((r.solved?1:0)-expected)));
+    data.results[r.id]={solved:!!r.solved};
+    const theme=['Mate','Promotion','Capture','Check'].includes(r.theme)?r.theme:'Other';
+    const t=data.themes[theme]??={attempts:0,solved:0};t.attempts++;if(r.solved)t.solved++;dirty=true;
+   }
+   if(dirty)return data;
+  });
+  return {rating:state?.rating||1200,retries:state?.retries||{},themes:state?.themes||{}};
+ }
  if(action==='username')return setUsername(name,b.username);
  if(action==='next-puzzle')return name?reservePuzzle(name,b.choices):{guest:true};
  if(action==='labels'){

@@ -62,10 +62,10 @@ function botPanel(){
  $('restart').hidden=!botStarted;
  const human=botColor;
  $('mode').classList.toggle('liveBot',active);
- if(!botStarted){$('mode').textContent='Ready to play';$('status').textContent='Choose an opponent and a clock, then press Play.';}
+ if(!botStarted){$('mode').textContent='Ready to play';$('status').textContent='Choose an opponent and a clock, then press Play. Leaving or refreshing forfeits the match.';}
  else if(active){
   $('mode').textContent='● Live · '+(local.turn()===human?'Your move':'Bot thinking')+(local.in_check()?' · Check':'');
-  $('status').textContent='Game started. You play '+(human==='w'?'White':'Black')+'. '+(botClock?'The clock is running.':'Untimed game.');
+  $('status').textContent='Game started. You play '+(human==='w'?'White':'Black')+'. '+(botClock?'The clock is running.':'Untimed game.')+' Leaving or refreshing forfeits this match.';
  }else $('status').textContent=flagResult||resultInfo(local,'',human).reason;
  tickBot();
 }
@@ -110,7 +110,7 @@ function scheduleBot(){
 document.getElementById('startBot').onclick=startBotGame;
 setInterval(tickBot,125);
 
-const openings=['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6','e4 e5 Nf3 Nc6 Bc4 Nf6','e4 e5 Nf3 Nc6 d4 exd4','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6','e4 e6 d4 d5','e4 c6 d4 d5','e4 d5 exd5 Qxd5','d4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6','d4 d5 Nf3 Nf6 Bf4','d4 Nf6 c4 g6 Nc3 Bg7','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3','Nf3 d5 d4'];
+const openings=['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6','e4 e5 Nf3 Nf6 Nxe5 d6','e4 e5 f4 exf4','e4 e5 Nc3 Nf6','e4 e5 Nf3 d6','e4 c6 d4 d5 e5 Bf5','e4 c6 d4 d5 Nc3 dxe4 Nxe4','e4 e6 d4 d5 e5 c5','e4 e6 d4 d5 Nc3 Bb4','e4 d6 d4 Nf6 Nc3 g6','e4 Nf6 e5 Nd5','d4 Nf6 c4 g6 Nc3 d5','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6','d4 d5 c4 dxc4','d4 Nf6 c4 e6 Nf3 b6','d4 f5 c4 Nf6','d4 d5 Bf4 Nf6 e3','c4 c5 Nc3 Nc6','Nf3 Nf6 g3 d5','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6','e4 e5 Nf3 Nc6 Bc4 Nf6','e4 e5 Nf3 Nc6 d4 exd4','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6','e4 e6 d4 d5','e4 c6 d4 d5','e4 d5 exd5 Qxd5','d4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6','d4 d5 Nf3 Nf6 Bf4','d4 Nf6 c4 g6 Nc3 Bg7','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3','Nf3 d5 d4'];
 const grades={Brilliant:['!!','#42d4bf'],Great:['!','#68bcff'],Miss:['×','#ff926e'],Best:['★','#9ad76a'],Excellent:['✓','#ade59c'],Good:['+','#a5ca9d'],Book:['▤','#d8b98c'],Inaccuracy:['?!','#ffce62'],Mistake:['?','#ff9859'],Blunder:['??','#ff7775']};
 const points={p:1,n:3,b:3,r:5,q:9,k:0};
 // Smooth out large engine swings when the outcome is already decisive.

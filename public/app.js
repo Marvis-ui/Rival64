@@ -138,17 +138,29 @@ $('localDraw').onclick=()=>endLocal(true);
 $('localResign').onclick=()=>endLocal(false);
 
 
-function savedGame() {
-  try {return JSON.parse(localStorage.getItem('rival64-local') || 'null');} catch {return null;}
+// Only finished games belong in history. Never restore a live local board.
+try{localStorage.removeItem('rival64-local');}catch{}
+function saveLocal(){
+ if(['pass','bot'].includes(playMode)&&finishedLocal())try{rememberFinishedLocal();}catch{}
 }
-function saveLocal() {
-  if(!['pass','bot'].includes(playMode))return;
-  try {localStorage.setItem('rival64-local',JSON.stringify({botColor,sideChoice:$("botSide").value,botStarted,botClock,flagResult,clockChoice:$("botClock").value,localKey,mode:playMode,moves:local.history(),fen:local.header().FEN,level:$('difficulty').value,rotated,finished:finishedLocal()}));if(finishedLocal())rememberFinishedLocal();} catch {}
+function activeBot(){return !id&&playMode==='bot'&&botStarted&&!finishedLocal();}
+function forfeitBot(){
+ if(!activeBot())return;
+ stopBot();stopPlayback();pendingMove=null;selected=null;
+ if(botClock)botClock.running=null;
+ flagResult=(botColor==='w'?'Black':'White')+' wins by forfeit';
+ saveLocal();
 }
+function leaveBoard(){
+ if(activeBot()&&!confirm('Leave this match? You will forfeit and cannot resume it.'))return false;
+ forfeitBot();return true;
+}
+addEventListener('beforeunload',event=>{if(activeBot()){event.preventDefault();event.returnValue=true;}});
+addEventListener('pagehide',()=>{forfeitBot();stopBot();});
+addEventListener('pageshow',event=>{if(event.persisted&&!id&&['bot','pass'].includes(playMode))location.replace('/');});
 function homeScreen(){stopPlayback();
   stopBot();
   playMode='home';$('home').hidden=false;$('match').hidden=true;
-  const saved=savedGame();$('resume').hidden=!saved?.moves?.length&&!saved?.botStarted;
   for(const button of document.querySelectorAll('.network'))button.hidden=offline;
 }
 function enter(mode,saved){stopPlayback();
@@ -172,14 +184,14 @@ function enter(mode,saved){stopPlayback();
   note('');draw();scheduleBot();
 }
 for(const button of document.querySelectorAll('[data-start]'))button.onclick=()=>{
- const saved=savedGame();enter(button.dataset.start,saved?.mode===button.dataset.start&&!saved.finished?saved:null);
+ if(leaveBoard())enter(button.dataset.start);
 };
 $('flip').onclick=()=>{rotated=!rotated;saveLocal();draw();};
 $('difficulty').onchange=()=>draw();
-$('restart').onclick=()=>{if((!local.history().length&&!botStarted)||finishedLocal()||confirm('Start a new game?')){enter(playMode);saveLocal();}};
-$('resume').onclick=()=>{const saved=savedGame();if(saved)enter(saved.mode,saved);};
+$('restart').onclick=()=>{if((!local.history().length&&!botStarted)||finishedLocal()||confirm(activeBot()?'Forfeit this match and start over?':'Start a new game?')){forfeitBot();enter(playMode);saveLocal();}};
+
 $('leaveQueue').onclick=()=>action('cancel');
-function goHome(){if(id){location.assign(location.pathname);return;}homeScreen();}
+function goHome(){if(id){location.assign(location.pathname);return;}if(leaveBoard())homeScreen();}
 $('homeButton').onclick=goHome;document.querySelector('.brand').onclick=e=>{e.preventDefault();goHome();};
 window.addEventListener('popstate',()=>location.reload());
 if(id){enter('friend');refresh();}else homeScreen();

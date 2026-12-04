@@ -124,3 +124,7 @@ main>section:not([hidden]){margin-bottom:28px}
 .queueOrder{position:absolute;top:2px;right:2px;z-index:4;border-radius:50%;min-width:1.55em;padding:.18em;background:#072644;color:#fff;font:bold clamp(10px,1vw,16px) system-ui;pointer-events:none}
 #turnBanner:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px;background:#19394f;color:#e1f6ff}
 #turnBanner:before{display:none}
+
+.trainingProgress{padding:16px 0;margin:12px 0;border-block:1px solid var(--line);line-height:1.55}.trainingProgress strong{color:#9edcc5;font-size:19px}.trainingProgress p{font-size:13px;color:var(--muted)}
+
+.liveBoardLink{display:block;padding:14px;margin:8px 0;background:var(--surface2);border-radius:8px}

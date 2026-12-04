@@ -7,23 +7,26 @@
 
 ## Review and training
 - Compare alternative engine lines to identify only moves and verify sacrifices before awarding Brilliant.
-- Expand opening coverage and calibrate grades against player strength.
-- Sync the missed-tactics retry queue across devices and add progress by theme.
-- Add puzzle ratings and head-to-head puzzle battles.
+- Extend opening recognition to transpositions and calibrate grades against player strength.
+- Add head-to-head puzzle battles.
 - Let friends replay the same critical position and compare their continuations side by side.
 
 ## Community and competition
 - Add presence and notification controls. Extend exact username lookup to partial search.
-- Add Swiss events, live spectator directories, tournament broadcasts.
-- Add club seasons, rivalry records, team standings and recurring events.
+- Add a platform-wide spectator directory and multi-board tournament broadcasts.
+- Add team standings and recurring events.
 - Build a moderation queue for reports, blocking, appeals and fair-play decisions.
 
 ## Cross-device experience
-- Sync training progress across signed-in devices.
+- Sync race records and favorites across signed-in devices.
 - Verify Google sign-in and touch controls on physical Android devices.
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
 
 ## Implemented in the match update
+- Removed resumable local games. Leaving an active bot match forfeits it. Completed history remains available.
+- Swiss events for 2–16 entrants, live event board links and head-to-head records under Stats.
+- Signed-in puzzle ratings, first-attempt results by theme and synced missed tactics. Training ratings are self-reported practice estimates and separate from competitive ratings.
+- Expanded the opening book and added legal-line and Swiss pairing tests.
 - Timed solo puzzle races, unified match history, differentiated bots and audible opening deadlines.
 - Permanent usernames, profile cards, public profile lookup by exact username, mutual friends and private timed challenges.
 - Signed-in board settings saved to the account.
