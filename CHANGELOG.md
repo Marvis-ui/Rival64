@@ -1,5 +1,10 @@
 # Rival64 changes
 
+## Recaptures and clubs
+- Queue recaptures on friendly squares. Declined sacrifices invalidate the dependent line.
+- Larger desktop puzzle boards.
+- Organizer team assignments, combined scores and batches of up to eight dated weekly events with manual starts.
+
 ## Board and tactics update
 - Keep squares mounted during premove entry and show queue order directly on the board.
 - Collapse training modes and personal statistics until opened.

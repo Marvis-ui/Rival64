@@ -10,7 +10,7 @@ function setup(){
   $:()=>({checked:true}),finishedLocal:()=>board.game_over(),draw(){},note(){},glide(){},scheduleBot(){},playLocalMove:m=>board.move(m),
   sessionStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}};
  vm.runInNewContext(source.slice(source.indexOf('function playerSide'),source.indexOf('let announcedMatch'))+source.slice(source.indexOf('function saveQueue')),ctx);
- return ctx;
+ ctx.paintQueue=()=>ctx.saveQueue();return ctx;
 }
 test('projected knight can be queued again and executes one move per turn',async()=>{
  const c=setup();
@@ -31,4 +31,15 @@ test('reload restores a queue only on the matching game line and seat',async()=>
  c.restoreQueue({...c.game,moves:['d4']});assert.equal(c.pendingMove,null);
  c.restoreQueue({...c.game,color:'b'});assert.equal(c.pendingMove,null);
  c.restoreQueue({...c.game,moves:['e4','e5'],turn:'w'});assert.equal(c.pendingMove.to,'f3');
+});
+
+for(const takes of [true,false])test('conditional recapture, opponent takes = '+takes,async()=>{
+ const c=setup();
+ c.local.move('d5');c.local.move('exd5');c.local.move('Qxd5');c.local.move('d4');
+ for(const s of ['d1','d4','g1','f3'])await c.queuePremove(s);
+ assert.equal(c.queuedMoves().length,2);
+ c.local.move(takes?'Qxd4':'Nc6');await c.runPremove();
+ assert.equal(c.local.get('d4').type,takes?'q':'p');
+ assert.equal(c.queuedMoves().length,takes?1:0);
+ assert.equal(c.local.turn(),takes?'b':'w');
 });

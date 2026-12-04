@@ -29,6 +29,11 @@ test('custom clocks, reconnect, rematch ratings and club standings',async()=>{
  await clubs('club-join',entry,black);
  const event=await clubs('event-new',{...entry,title:'Friday final',type:'Club championship'},white);
  const invite={...entry,event:event.id};await clubs('event-join',invite,black);
+ const team={...invite,player:black,team:'Knights'};
+ await assert.rejects(clubs('event-team',team,black));
+ assert.equal((await clubs('event-team',team,white)).teams[0].team,'Knights');
+ await clubs('event-new',{...entry,title:'Weekly',weeks:2,date:'2027-01-30'},white);
+ assert.equal((await clubs('club-get',entry,white)).events[1].title,'Weekly · 2027-02-06');
  const round=await clubs('event-round',invite,white),fixture=round.rounds[0][0];
  for(const name of [white,black])await clubs('event-play',{...invite,game:fixture.game},name);
  await roomAction(fixture.game,'resign',{},null,black);

@@ -435,7 +435,7 @@ async function community(){
  if(!event){for(const [year,completed] of Object.entries(c.seasons||{}).reverse()){const season=panel(year+' season');const scores=new Map();for(const e of Object.values(completed)){elem('p',e.title+' · '+e.table.filter(x=>x.points===e.table[0].points).map(x=>display(x.name)).join(' & '),season);for(const row of e.table)scores.set(row.name,(scores.get(row.name)||0)+row.points);}for(const [name,pts] of [...scores].sort((a,b)=>b[1]-a[1]))elem('div',display(name)+' · '+pts+' season points',season,'scoreline');}
  const p=panel('Club members');elem('p',c.members.map(display).join(', '),p);btn(p,'Copy club invite',()=>share(location.href,p));
   const events=panel('Events'),items=elem('div',null,events,'rows');for(const e of c.events)link(items,e.title,'/?tab=clubs&club='+id+'&event='+e.id);
-  if(c.host===account.name){const form=panel('Organize an event'),title=input(form,'Event name'),type=select(form,'Competition',['Club championship','Swiss','Best of five','Survival Arena']),format=select(form,'Board',['Online','Physical boards']);btn(form,'Create event',async()=>{const e=await act('event-new',{title:title.value,type:type.value,physical:format.value==='Physical boards'});location.href='/?tab=clubs&club='+id+'&event='+e.id;});}return;
+  if(c.host===account.name){const form=panel('Organize an event'),title=input(form,'Event name'),type=select(form,'Competition',['Club championship','Swiss','Best of five','Survival Arena']),format=select(form,'Board',['Online','Physical boards']);const weeks=select(form,'Weekly editions',['1','2','4','8']),date=input(form,'First date (weekly series only)','date');elem('small','Each edition has separate registration. The organizer starts each round manually.',form);btn(form,'Create event',async()=>{const e=await act('event-new',{weeks:Number(weeks.value),date:date.value,title:title.value,type:type.value,physical:format.value==='Physical boards'});location.href='/?tab=clubs&club='+id+'&event='+e.id;});}return;
  }
  async function refreshEvent(){const e=await act('event-get');hub.replaceChildren();$('hubTitle').textContent=e.title;
   const p=panel(e.type);elem('p',e.format==='online'?'Online boards':'Physical boards · Both players confirm the result',p);const buttons=actions(p);
@@ -453,6 +453,23 @@ async function community(){
    };
    renderLive(e);
    syncTimer=setInterval(async()=>{if(document.hidden||!live.isConnected)return;try{renderLive(await act('event-get'));}catch{noticeHub('Could not refresh live boards. Retrying.');}},8000);
+  }
+  if(c.host===account.name&&!e.rounds.length){
+   const setup=elem('details',null,p);elem('summary','Assign teams',setup);
+   const player=select(setup,'Player',e.players),team=input(setup,'Team name (clear to remove)');
+   const fill=()=>team.value=e.teams?.find(x=>x.player===player.value)?.team||'';
+   player.onchange=fill;fill();
+   btn(setup,'Save team',async()=>{await act('event-team',{player:player.value,team:team.value});await refreshEvent();});
+  }
+  if(e.teams?.length){
+   const standings=panel('Team standings'),groups=new Map();
+   for(const {player,team} of e.teams){
+    const k=team.toLowerCase(),row=groups.get(k)||{team,score:0,names:[]};
+    row.score+=e.table.find(x=>x.name===player)?.points||0;row.names.push(display(player));groups.set(k,row);
+   }
+   for(const row of [...groups.values()].sort((a,b)=>b.score-a.score)){
+    elem('strong',row.team+' · '+row.score+' points',standings);elem('p',row.names.join(', '),standings);
+   }
   }
   const table=panel(e.finished?'Final standings':'Standings');e.table.forEach((v,i)=>elem('div',(i+1)+'. '+display(v.name)+' · '+v.points+' points'+(e.type==='Survival Arena'?' · '+Math.max(0,3-v.losses)+' lives':''),table,'scoreline'));
   for(let i=e.rounds.length-1;i>=0;i--){const round=panel('Round '+(i+1));

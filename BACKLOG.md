@@ -14,7 +14,7 @@
 
 ## Community
 - Platform-wide spectator directory. Verify tournament board refresh with multiple live games.
-- Team standings and recurring events.
+- Add series-wide standings and scheduled reminders for weekly editions.
 - Moderation queue, appeals, fair-play decisions and broader blocking and notification controls.
 
 ## Cross-device checks

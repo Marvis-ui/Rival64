@@ -166,3 +166,10 @@ main>section:not([hidden]){margin-bottom:28px}
 .tacticsStats{margin-bottom:8px}
 .broadcastGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px}
 .broadcastGrid .dailyBoard{width:100%;max-width:380px;display:grid;grid-template-columns:repeat(8,1fr);margin:10px auto 0;aspect-ratio:1}
+
+@media(min-width:1000px){
+ main:has(.puzzleTurn){max-width:1690px}
+ #hub:has(.puzzleTurn){max-width:1350px}
+ #hub .spread:has(.puzzleTurn){grid-template-columns:minmax(0,2.25fr) minmax(290px,1fr)}
+ #hub .spread:has(.puzzleTurn)>.hubpanel:first-child{padding:12px}
+}
