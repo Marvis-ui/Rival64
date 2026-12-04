@@ -102,7 +102,17 @@ $('preferences').onclick=()=>{draft={...saved};applyStudio();turned=false;resetP
 $('flipPreview').onclick=()=>{turned=!turned;renderPreview();};
 $('resetPreview').onclick=resetPosition;
 $('cancelPrefs').onclick=$('studioClose').onclick=()=>$('boardPrefs').close();
-$('savePrefs').onclick=()=>{saved={...draft};try{localStorage.setItem('rival64-board-prefs',JSON.stringify(saved));}catch{}$('boardPrefs').close();};
+$('savePrefs').onclick=()=>{saved={...draft};try{localStorage.setItem('rival64-board-prefs',JSON.stringify(saved));}catch{}$('boardPrefs').close();if(window.r64SignedIn)call('preferences',{prefs:saved}).catch(()=>alert('Saved on this device. Account sync failed.'));};
 $('boardPrefs').addEventListener('close',()=>{draft={...saved};applyStudio();});
 applyStudio();
 
+
+call('profile').then(a=>{
+ if(!a.name)return;
+ window.r64SignedIn=true;
+ if(a.needsName&&query.get('tab')!=='profile'&&!query.has('game')){location.replace('/?tab=profile');return;}
+ document.querySelector('.profileLink').textContent=a.username||'Choose username';
+ if(!a.prefs||$('boardPrefs').open)return;
+ for(const [k,v] of Object.entries(a.prefs))if((Object.hasOwn(saved,k)&&typeof saved[k]===typeof v)||(['lightTile','darkTile'].includes(k)&&/^#[a-f0-9]{6}$/i.test(v)))saved[k]=v;
+ draft={...saved};localStorage.setItem('rival64-board-prefs',JSON.stringify(saved));applyStudio();
+}).catch(()=>{});

@@ -1,6 +1,6 @@
 import {googleClient,googleStart,googleLogin} from '../lib/google.mjs';
 import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
-import {user,auth,profile,remember,logout,setUsername,displayName,reservePuzzle} from '../lib/accounts.mjs';
+import {user,auth,profile,remember,logout,findPlayer,setUsername,displayName,reservePuzzle} from '../lib/accounts.mjs';
 import {clubs} from '../lib/clubs.mjs';
 import {Chess} from '../lib/rules.mjs';
 import {fresh,roomKey} from '../lib/rooms.mjs';
@@ -12,6 +12,47 @@ export default wrapper(async(req,res,b)=>{
  if(['register','login'].includes(action))return auth(action,b,res);
  if(action==='logout')return logout(req,res);
  const name=await user(req);
+ if(['edit-profile','preferences','player','friends','friend','challenge','invites'].includes(action)){
+  if(!name)fail('Sign in first.',401);
+  const me=await profile(name);if(me.needsName)fail('Choose your username first.');
+  if(action==='preferences'){
+   const prefs=Object.fromEntries(Object.entries(b.prefs||{}).filter(([k,v])=>/^[a-z][a-zA-Z]{1,30}$/.test(k)&&(['boolean','number'].includes(typeof v)||typeof v==='string'&&/^[a-zA-Z0-9#%_. -]{1,50}$/.test(v))));
+   await change('users/'+name,a=>({...a,prefs}));return {};
+  }
+  if(action==='edit-profile'){
+   const card={bio:String(b.bio||'').trim().slice(0,100),status:String(b.status||'').trim().slice(0,50),avatar:['Knight','Pawn','Queen','King','Bishop','Rook'].includes(b.avatar)?b.avatar:'Knight',flag:/^[A-Z]{2}$/.test(b.flag)?b.flag:'',flair:['🔥','⭐','🏆','⚡','💎'].includes(b.flair)?b.flair:''};
+   await change('users/'+name,a=>({...a,card}));return {};
+  }
+  const pair=id=>'friends/'+[name,id].sort().join('-');
+  const relation=r=>r?.accepted?'friends':r?.from===name?'sent':r?.from?'received':'none';
+  if(action==='friends')return {list:(await Promise.all(me.contacts.map(async id=>({username:await displayName(id),state:relation((await read(pair(id)))?.value)})))).filter(x=>x.state!=='none')};
+  if(action==='invites'){
+   const ids=(await read('invites/'+name))?.value?.ids||[];
+   const list=await Promise.all(ids.slice(0,24).map(async id=>{
+    const g=(await read(roomKey(id)))?.value;
+    if(!g||g.phase!=='waiting'||Date.now()-g.since>86400000)return null;
+    return {id,from:await displayName(g.names.w),minutes:g.seconds/60};
+   }));return {list:list.filter(Boolean)};
+  }
+  const id=await findPlayer(b.username);
+  if(action==='challenge'){
+   if(relation((await read(pair(id)))?.value)!=='friends')fail('Add this player as a friend first.');
+   const minutes=Number(b.minutes);if(![1,3,5,10,15,30].includes(minutes))fail('Choose a clock.');
+   const room=uuid(),g=fresh(minutes*60,0,uuid());g.names.w=name;g.expected={w:name,b:id};g.direct=true;
+   await change(roomKey(room),()=>g);await remember(name,'games',room);
+   for(const owner of [name,id])await change('invites/'+owner,x=>({ids:[room,...(x?.ids||[])].slice(0,24)}));
+   return {room};
+  }
+  if(action==='player'){const a=await profile(id);return {username:a.username,card:a.card,ratings:a.ratings,joined:a.joined,state:id===name?'self':relation((await read(pair(id)))?.value)};}
+  if(id===name)fail('Choose another player.');
+  await Promise.all([remember(name,'contacts',id),remember(id,'contacts',name)]);
+  await change(pair(id),r=>{
+   if(b.op==='remove')return {};
+   if(b.op==='accept'&&relation(r)==='received')return {accepted:true};
+   if(b.op==='request'&&relation(r)==='none')return {from:name};
+   fail('Request changed. Refresh the profile.',409);
+  });return {};
+ }
  if(action==='username')return setUsername(name,b.username);
  if(action==='next-puzzle')return name?reservePuzzle(name,b.choices):{guest:true};
  if(action==='labels'){

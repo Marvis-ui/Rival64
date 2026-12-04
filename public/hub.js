@@ -12,7 +12,7 @@ function select(p,label,options){const l=elem('label',label,p),s=elem('select',n
 function show(title){clearInterval(syncTimer);engineJob++;hub.replaceChildren();$('home').hidden=true;$('match').hidden=true;$('hub').hidden=false;$('hubTitle').textContent=title;noticeHub('');}
 function bad(t){throw Error(t);}
 async function call(action,details={}){const r=await fetch('/api/hub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,...details})});const d=await r.json();if(!r.ok)bad(d.error||'Please retry.');return d;}
-async function profile(){account=await call('profile');document.querySelector('.profileLink').textContent=account.username||account.name||'Account';return account;}
+async function profile(){account=await call('profile');document.querySelector('.profileLink').textContent=account.username||'Account';return account;}
 async function share(url,parent){try{await navigator.clipboard.writeText(url);noticeHub('Link copied.');}catch{const t=input(parent,'Copy this link');t.value=url;t.select();}}
 function signin(p){link(p,'Sign in or create an account','/?tab=profile&back='+encodeURIComponent(location.search));}
 function replayData(pgn){
@@ -53,16 +53,79 @@ async function accountScreen(){
  }
  if(!a.name)deviceHistory();if(!a.name){const p=panel('Player sign-in'),name=input(p,'Username');name.autocomplete='username';name.maxLength=24;
  const code=input(p,'Sign-in key');code.type='password';code.autocomplete='current-password';
- const back=query.get('back');const done=()=>{location.href=back?.startsWith('?')&&back.length<300?'/'+back:'/?tab=profile';};
+ elem('small','New account? Your username is permanent. Use 3–24 letters, numbers or underscores.',p);const back=query.get('back');const done=()=>{location.href=back?.startsWith('?')&&back.length<300?'/'+back:'/?tab=profile';};
  googleButton(p,a,done);
  const row=actions(p);btn(row,'Sign in',async()=>{await call('login',{name:name.value,code:code.value});done();});
- btn(row,'Create account',async()=>{const r=await call('register',{name:name.value});p.replaceChildren();elem('h2','Save your sign-in key',p);elem('p','Keep this private. Use your username and this key to sign in on another device.',p);elem('strong',r.code,p,'privateCode');btn(p,'I saved my key',done);});return;}
- const p=panel(a.username||a.name),field=input(p,'Username');field.value=a.username||a.name;field.maxLength=24;field.autocomplete='nickname';
- elem('small','3–24 letters, numbers or underscores. Previous names stay reserved for your account.',p);
- const feedback=elem('p','',p);feedback.role='status';
- btn(p,'Save username',async()=>{try{await call('username',{username:field.value});location.reload();}catch(e){feedback.textContent=e.message;}});
- googleButton(p,a,()=>location.reload());for(const [pool,score] of Object.entries(a.ratings))elem('div',pool[0].toUpperCase()+pool.slice(1)+' · '+score,p,'scoreline');btn(p,'Sign out',async()=>{await call('logout');location.reload();});
- const history=panel('Game history'),items=elem('div',null,history,'archiveRows');
+ btn(row,'Create account',async()=>{if(!/^[a-z0-9_]{3,24}$/i.test(name.value.trim()))bad('Try a username like Marvis_Dev. Spaces and periods are not allowed.');if(!confirm('Keep '+name.value.trim()+' as your permanent username?'))return;const r=await call('register',{name:name.value});p.replaceChildren();elem('h2','Save your sign-in key',p);elem('p','Keep this private. Use your username and this key to sign in on another device.',p);elem('strong',r.code,p,'privateCode');btn(p,'I saved my key',done);});return;}
+ const logout=parent=>btn(parent,'Sign out',async()=>{await call('logout');location.href='/'});
+ if(a.needsName){
+  $('hubTitle').textContent='Choose your username';
+  const p=panel('Your name on Rival64'),field=input(p,'Permanent username');
+  field.maxLength=24;field.placeholder='Marvis_Dev';
+  const hint=elem('p','Use 3–24 letters, numbers or underscores. You cannot change this later.',p);hint.role='status';
+  const save=btn(p,'Confirm username',async()=>{
+   const username=field.value.trim();
+   if(!confirm('Keep '+username+' permanently?'))return;
+   try{await call('username',{username});location.reload();}catch(e){hint.textContent=e.message;}
+  });
+  field.oninput=()=>{save.disabled=!/^[a-z0-9_]{3,24}$/i.test(field.value.trim());hint.textContent=save.disabled?'Use 3–24 letters, numbers or underscores. No spaces or periods.':'Your permanent username will be '+field.value.trim()+'.';};
+  save.disabled=true;logout(p);return;
+ }
+ $('hubTitle').textContent='';$('hubTitle').hidden=true;
+ const target=query.get('player'),person=target?await call('player',{username:target}):a,own=!target||person.state==='self',card=person.card||{};
+ const avatars={Knight:'n',Pawn:'p',Queen:'q',King:'k',Bishop:'b',Rook:'r'};
+ const header=panel('');header.classList.add('playerHero');
+ const avatar=elem('div',null,header,'portrait');avatar.append(pieceArt(avatars[card.avatar]||'n','w'));
+ const summary=elem('div',null,header,'identity'),flag=card.flag?String.fromCodePoint(...[...card.flag].map(c=>127397+c.charCodeAt(0))):'';
+ elem('h1',[person.username,flag,card.flair].filter(Boolean).join(' '),summary);
+ if(card.status)elem('strong',card.status,summary);
+ if(card.bio)elem('p',card.bio,summary);
+ if(person.joined)elem('small','Joined '+new Date(person.joined).toLocaleDateString(),summary);
+ const controls=actions(header),tabs=elem('nav',null,header,'profileTabs');
+ const ratings=elem('div',null,hub,'ratingCards');
+ for(const [key,icon] of [['bullet','🚀'],['blitz','⚡'],['rapid','⏱']]){
+  const box=elem('section',null,ratings);elem('span',icon,box);elem('small',key.toUpperCase(),box);elem('strong',person.ratings[key],box);
+ }
+ const playerUrl=n=>'/?tab=profile&player='+encodeURIComponent(n);
+ if(!own){
+  const social=(label,op)=>btn(controls,label,async()=>{await call('friend',{username:person.username,op});location.reload();});
+  if(person.state==='none')social('Add friend','request');
+  else{if(person.state==='received')social('Accept request','accept');social(({friends:'Remove friend',sent:'Cancel request',received:'Decline'})[person.state],'remove');}
+  if(person.state==='friends'){
+   const clock=select(controls,'Minutes per side',['1','3','5','10','15','30']);clock.value='5';
+   btn(controls,'Challenge as White',async()=>{const r=await call('challenge',{username:person.username,minutes:clock.value});location.href='/?game='+r.room;});
+  }
+  link(tabs,'My profile','/?tab=profile');return;
+ }
+ const edit=panel('Edit profile');edit.hidden=true;
+ btn(controls,'Edit profile',()=>{edit.hidden=!edit.hidden;if(!edit.hidden)edit.scrollIntoView({block:'nearest'});});
+ elem('p','Other signed-in players can see your avatar, ratings, status, bio, flag and flair.',edit);
+ const av=select(edit,'Avatar',Object.keys(avatars)),status=input(edit,'Status'),bio=input(edit,'Short bio','textarea'),country=input(edit,'Flag · optional two-letter country code'),flair=select(edit,'Flair',['None','🔥','⭐','🏆','⚡','💎']);
+ av.value=card.avatar||'Knight';status.value=card.status||'';bio.value=card.bio||'';country.value=card.flag||'';flair.value=card.flair||'None';status.maxLength=50;bio.maxLength=100;country.maxLength=2;country.placeholder='AT';
+ av.onchange=()=>avatar.replaceChildren(pieceArt(avatars[av.value],'w'));
+ btn(edit,'Save profile',async()=>{if(country.value&&!/^[a-z]{2}$/i.test(country.value))bad('Use two letters or leave the flag blank.');await call('edit-profile',{avatar:av.value,status:status.value,bio:bio.value,flag:country.value.toUpperCase(),flair:flair.value});location.reload();}).className='primary';
+ btn(edit,'Cancel',()=>location.reload());
+ const layout=elem('div',null,hub,'profileLayout'),left=elem('div',null,layout),right=elem('aside',null,layout,'profileAside');
+ const stats=panel('Results',left),friends=panel('Friends',right),clubs=panel('Clubs',right),settings=panel('Account settings',left);
+ call('invites').then(({list})=>{for(const invite of list)link(friends,'Challenge from '+invite.from+' · '+invite.minutes+' min','/?game='+invite.id);}).catch(e=>noticeHub(e.message));
+ const search=input(friends,'Find a player by username');btn(friends,'Find player',async()=>{const result=await call('player',{username:search.value});location.href=playerUrl(result.username);});
+ call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:''})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
+ for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
+ link(clubs,'Browse my clubs','/?tab=clubs');
+ btn(settings,'Board & pieces',()=>$('preferences').click());logout(settings);
+ let linked=false;
+ const sections={};
+ function switchTab(tab){
+  for(const [label,button] of Object.entries(sections))button.setAttribute('aria-pressed',String(label===tab));
+  ratings.hidden=!['Overview','Stats'].includes(tab);stats.hidden=tab!=='Stats';history.hidden=!['Overview','Games'].includes(tab);settings.hidden=tab!=='Settings';
+  friends.hidden=!['Overview','Friends'].includes(tab);clubs.hidden=!['Overview','Clubs'].includes(tab);
+  left.hidden=stats.hidden&&history.hidden&&settings.hidden;right.hidden=friends.hidden&&clubs.hidden;layout.classList.toggle('single',left.hidden||right.hidden);
+  for(const child of [...hub.children].slice([...hub.children].indexOf(layout)+1))child.hidden=!['Games','Overview'].includes(tab);
+  if(tab==='Settings'&&!linked){linked=true;googleButton(settings,a,()=>location.reload());}
+ }
+ for(const label of ['Overview','Games','Stats','Friends','Clubs','Settings'])sections[label]=btn(tabs,label,()=>switchTab(label));
+ const history=panel('Game history',left),items=elem('div',null,history,'archiveRows');
+ switchTab('Overview');
  const key='favorites:'+a.name,stars=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
  const filter=input(history,'Search players or results');items.before(filter.parentElement);
  const fav=btn(history,'Favorites only',()=>{only=!only;fav.textContent=only?'Show all games':'Favorites only';render();});
@@ -97,7 +160,19 @@ async function accountScreen(){
  filter.oninput=render;let offset=0;more.hidden=true;
  do{const page=await call('history',{offset});games.push(...page.rows);offset=page.next;}while(offset!==null);
  games.sort((a,b)=>b.at-a.at);render();
- deviceHistory();for(const id of a.imported)link(history,'Saved review · '+id.slice(0,6),'/?tab=review&archive='+id);
+ for(const [i,pool] of ['bullet','blitz','rapid'].entries()){
+  const series=games.filter(g=>g.ratings&&(g.minutes<3?'bullet':g.minutes<10?'blitz':'rapid')===pool).reverse().map(g=>g.ratings[g.side]);
+  if(!series.length)continue;
+  series.push(a.ratings[pool]);
+  const lo=Math.min(...series),range=Math.max(...series)-lo||1,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 200 42');svg.setAttribute('role','img');svg.setAttribute('aria-label',pool+' rating from '+series[0]+' to '+series.at(-1));
+  const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',series.map((v,j)=>[j*200/(series.length-1),38-(v-lo)*33/range].join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#83dacd');line.setAttribute('stroke-width','2');svg.append(line);ratings.children[i].append(svg);
+ }
+ const wins=games.filter(g=>g.result.startsWith(g.side==='w'?'White':'Black')).length,draws=games.filter(g=>g.result.startsWith('Draw')).length;
+ history.querySelector('h2').textContent='Game history ('+games.length+')';
+ elem('p',wins+' wins · '+draws+' draws · '+(games.length-wins-draws)+' losses',stats);
+ elem('small',games.length+' online games · '+a.clubs.length+' clubs',summary);
+ deviceHistory();for(const id of a.imported)link(history,'Saved review · '+id.slice(0,6),'/?tab=review&archive='+id);switchTab(Object.keys(sections).find(k=>sections[k].getAttribute('aria-pressed')==='true')||'Overview');
 }
 function mini(parent,chess,onMove,flipped=false){
  const board=elem('div',null,parent,'miniBoard');let selected=null;
@@ -298,6 +373,6 @@ if(selectedTab){
 $('homeButton').addEventListener('click',()=>{if(selectedTab)location.href='/';});
 document.querySelector('.brand').addEventListener('click',()=>{if(selectedTab)location.href='/';});
 $('fullReview').onclick=()=>{location.href='/?tab=review&gameId='+id;};
-if(!selectedTab)setInterval(()=>{if(game?.expected&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';},500);
+if(!selectedTab)setInterval(()=>{if(game?.expected&&!game.direct&&game.phase==='waiting')$('status').textContent='Waiting for both assigned players to take their seats.';},500);
 
 

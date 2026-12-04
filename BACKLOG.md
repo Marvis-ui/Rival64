@@ -13,17 +13,19 @@
 - Let friends replay the same critical position and compare their continuations side by side.
 
 ## Community and competition
-- Add searchable player profiles, friends, direct challenges, presence and notification controls.
+- Add presence and notification controls. Extend exact username lookup to partial search.
 - Add Swiss events, live spectator directories, tournament broadcasts.
 - Add club seasons, rivalry records, team standings and recurring events.
 - Build a moderation queue for reports, blocking, appeals and fair-play decisions.
 
 ## Cross-device experience
-- Sync board preferences and training progress across signed-in devices.
+- Sync training progress across signed-in devices.
 - Verify Google sign-in and touch controls on physical Android devices.
 - Add accessible announcements, high-contrast indicators and offline puzzle packs.
 
 ## Implemented in the match update
+- Permanent usernames, profile cards, public profile lookup by exact username, mutual friends and private timed challenges.
+- Signed-in board settings saved to the account.
 - Unique account usernames, fixed nine-point decisive results, searchable history and local favorites.
 - Shared fresh puzzle rotation across normal and Survival modes, generated mate fallback, optional spaced retries on this device and larger boards.
 - Live move navigation, replay to current position, Back to undo a queued move, and promotion artwork matching the board.

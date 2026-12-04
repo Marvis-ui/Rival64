@@ -98,3 +98,22 @@ main>section:not([hidden]){margin-bottom:28px}
 .deviceGame .reviewLink{background:var(--surface2);padding:10px 16px;border-radius:7px;text-decoration:none;color:inherit}
 #hub .spread:has(.puzzleTurn) button:not(.sq){margin:4px}
 @media(max-width:760px){#hub .spread:has(.puzzleTurn)>.hubpanel:first-child{padding:6px}}
+
+#hub:has(.playerHero){max-width:1120px;margin-inline:auto;width:100%}
+#hub .playerHero{display:grid;grid-template-columns:136px minmax(0,1fr) auto;gap:22px;align-items:start;background:linear-gradient(114deg,#292e32,#191c20 67%);padding:24px 24px 0}
+.portrait{aspect-ratio:1;background:linear-gradient(145deg,#ffe0be,#ce815d);border-radius:12px;display:grid;place-items:center;position:relative}
+.portrait .pieceArt{width:84%;height:84%;position:static}
+.identity{overflow-wrap:anywhere}.identity h1{font-size:clamp(21px,3vw,30px);margin:4px 0 12px}.identity small{display:block;color:#bac1c7;margin-top:12px}
+.profileTabs{grid-column:1/-1;display:flex;overflow:auto;border-top:1px solid #ffffff16}
+.profileTabs button{background:transparent;box-shadow:none;border:0;border-radius:0;padding:14px 18px;color:#bbc0c6}
+.profileTabs button[aria-pressed=true]{color:white;box-shadow:inset 0 -3px #ff9865}
+.ratingCards:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+.ratingCards section{background:#202428;border:1px solid #343a40;border-radius:10px;padding:18px}
+.ratingCards span{float:left;font-size:32px;margin-right:14px}.ratingCards small{color:#b8bec4;letter-spacing:1px}.ratingCards strong{display:block;font-size:26px}
+.profileLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,29%);gap:18px;margin-top:16px}
+.profileLayout.single{grid-template-columns:minmax(0,1fr)}
+#hub .profileAside{position:static;display:block;width:auto;height:auto;background:none;border:0;padding:0}
+#hub .profileAside[hidden],#hub .hubpanel[hidden]{display:none}
+.profileAside a{display:block;padding:10px 0}
+@media(max-width:960px){.profileLayout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){#hub .playerHero{grid-template-columns:78px minmax(0,1fr);gap:12px;padding:14px 14px 0}.playerHero>div:nth-child(3){grid-column:1/-1}.ratingCards section{padding:10px}.ratingCards span{float:none;display:block;font-size:20px}.ratingCards strong{font-size:21px}.profileTabs button{padding:12px}}

@@ -39,8 +39,13 @@ test('names, shared puzzle reservations and fixed rating changes',async()=>{
  const {change}=await import('../lib/store.mjs');
  const {setUsername,displayName,reservePuzzle,eloDelta,auth}=await import('../lib/accounts.mjs');
  for(const n of ['alice','bob'])await change('users/'+n,()=>({sessions:[]}));
- await setUsername('alice','Knight_7');
- assert.equal(await displayName('alice'),'Knight_7');
+ const owner='player_0123456789abcdef';
+ await change('users/'+owner,()=>({sessions:[],google:'fixture'}));
+ await assert.rejects(setUsername(owner,'Bob'));
+ await setUsername(owner,'Knight_7');
+ await assert.rejects(setUsername(owner,'SecondName'));
+ await assert.rejects(setUsername('alice','NewName'));
+ assert.equal(await displayName(owner),'Knight_7');
  await assert.rejects(setUsername('bob','KNIGHT_7'));
  await assert.rejects(setUsername('alice','Bob'));
  await assert.rejects(auth('register',{name:'knight_7'},{}));
