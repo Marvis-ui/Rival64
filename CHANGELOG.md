@@ -1,5 +1,9 @@
 # Rival64 changes
 
+## Interactive Learn library
+- Eight guided openings with six or seven turns per side, recall challenges and continuation against the coach.
+- Three endgame exercises, dedicated classroom setup and direct practice of saved positions. Switch between matching opening lines and save a repertoire by color. Completion and repertoire stay on this device.
+
 ## Learn and puzzle layout
 - Dedicated Learn navigation for opening lessons, practice and classroom links.
 - Puzzle board scales with desktop viewport height. Puzzle modes contain only puzzle activities.

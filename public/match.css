@@ -199,3 +199,18 @@ main>section:not([hidden]){margin-bottom:28px}
 #hub .spread:has(.guidedLesson){display:block;max-width:630px;margin:14px auto}
 .guidedLesson summary{font-weight:bold;cursor:pointer}
 .guidedLesson>div:first-of-type{display:flex;gap:12px;flex-wrap:wrap}
+
+.academy{display:grid;grid-template-columns:minmax(0,2fr) minmax(255px,1fr);gap:22px}
+.academy aside{display:grid;align-content:start;gap:16px}
+#hub .practiceLink,#hub .courseList a{display:block;color:#f5f6f7;text-decoration:none;padding:16px 0;border-top:1px solid #ffffff16}
+.practiceLink p,.courseList small,.lessonLog div{color:#bac4ca;font-size:14px;line-height:1.5;margin:5px 0 0;display:block}
+#hub .courseList a{display:flex;align-items:center;gap:18px;padding:16px;background:#222628}
+.courseList{border-radius:12px;overflow:hidden;margin-top:14px}
+.courseList a span{color:#ffac82;font-weight:bold}.courseList a span:last-child{margin-left:auto;font-size:22px}
+#hub .courseList a:hover,#hub .practiceLink:hover{background:#303638}
+.academy button[aria-pressed=true]{background:#ff996c;color:#171919}
+.lessonCount{display:block;color:#ffb18b;margin-top:8px}
+.lessonLog{list-style:none;padding:0;max-height:225px;overflow:auto}
+.lessonLog li{padding:12px 0;border-top:1px solid #ffffff20}
+#hub:has(.lessonLog) .spread>.hubpanel:first-child{align-self:start}
+@media(max-width:800px){.academy{grid-template-columns:1fr}}

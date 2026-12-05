@@ -527,20 +527,53 @@ async function community(){
 async function learnScreen(){
  if(query.has('class'))return classroom(query.get('class'));
  if(query.has('opening'))return openingLab();
+ if(query.has('coach'))return coachBoard();
+ if(query.has('room'))return coachBoard(new Chess(),'w',true);
  show('Learn');
- const hero=elem('section',null,hub,'learnHero');
- elem('small','OPENING PRACTICE',hero);
- elem('h2','Build your opening repertoire',hero);
- elem('p','Learn a line one move at a time, then play it from either side against Stockfish.',hero);
- link(hero,'Start a lesson →','/?tab=learn&opening=lesson');
- const grid=elem('div',null,hub,'learnGrid');
- for(const [title,copy,url] of [
- ['Opening lab','Explore eight openings and test your own continuations.','/?tab=learn&opening=play'],
- ['Game coaching','Open a game, choose your side and retry your biggest mistake.','/?tab=review'],
- ['Position classroom','Set up a line in the opening lab, then invite friends to compare moves.','/?tab=learn&opening=play&group=1']
- ]){
- const card=link(grid,'',url);elem('strong',title,card);elem('p',copy,card);elem('small','Open →',card);
+ const layout=elem('div',null,hub,'academy'),main=elem('section',null,layout),aside=elem('aside',null,layout);
+ const done=i=>localStorage.getItem('learn:'+i+'w')||localStorage.getItem('learn:'+i+'b');
+ const next=Math.max(0,courses.findIndex((_,i)=>!done(i)));
+ const hero=elem('section',null,main,'learnHero');
+ elem('small','YOUR NEXT LESSON   ·   '+courses.filter((_,i)=>done(i)).length+' / '+courses.length+' COMPLETE',hero);
+ elem('h2',courses[next][0],hero);elem('p',courses[next][2],hero);
+ link(hero,'Start lesson →','/?tab=learn&opening=1&line='+next);
+ elem('h2','Lesson library',main);
+ const tabs=actions(main),list=elem('div',null,main,'courseList');
+ function render(end){
+  list.replaceChildren();
+  for(const [i,[name,line,,,fen]] of courses.entries()){
+   if(!!fen!==end)continue;
+   const a=link(list,'','/?tab=learn&opening=1&line='+i);
+   elem('span',done(i)?'✓':String(i+1).padStart(2,'0'),a);
+   const body=elem('div',null,a);elem('strong',name,body);
+   elem('small',fen?'Endgame challenge':line.split(' ').slice(0,4).join('  ')+'  ·  '+line.split(' ').length/2+' turns per side',body);
+   elem('span','›',a);
+  }
  }
+ const openings=btn(tabs,'Openings',()=>choose(false)),endings=btn(tabs,'Endgames',()=>choose(true));
+ function choose(end){openings.setAttribute('aria-pressed',String(!end));endings.setAttribute('aria-pressed',String(end));render(end);}
+ choose(false);
+ const practice=panel('Practice',aside);
+ for(const [name,copy,path] of [['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
+  const a=link(practice,'','/?tab=learn&'+path+'=1');a.className='practiceLink';elem('strong',name+' →',a);elem('p',copy,a);
+ }
+ const repertoire=panel('My repertoire',aside);let pins=0;
+ for(const [i,[name]] of courses.entries())for(const color of ['w','b']){
+  if(!localStorage.getItem('repertoire:'+i+color))continue;
+  pins++;link(repertoire,name+' · '+(color==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+color).className='practiceLink';
+ }
+ if(!pins)elem('p','Save an opening and your preferred side during a lesson. Your repertoire stays on this device.',repertoire);
+ const saved=panel('From your games',aside);
+ const a=await profile();
+ if(!a.name){link(saved,'Sign in for personal drills','/?tab=profile');return;}
+ if(!a.practice?.length){elem('p','Save a missed move in Game Review to practice it here.',saved);link(saved,'Choose a game','/?tab=review');return;}
+ const pick=input(saved,'Saved position number','number');pick.min=1;pick.max=a.practice.length;pick.value=1;
+ btn(saved,'Practice position',()=>{
+  const p=a.practice[Number(pick.value)-1];if(!p)bad('Choose a saved position.');
+  show('Personal practice');link(hub,'‹ Learn','/?tab=learn');
+  const c=new Chess(p.fen),box=panel('Find the best move'),msg=elem('p',c.turn()==='w'?'White to move':'Black to move',box);let solved=false;
+  const paint=mini(box,c,m=>{if(solved)return;if(m.san!==p.san){msg.textContent='Try another move.';return;}solved=true;c.move(m);paint();msg.textContent='Correct! '+m.san;},c.turn()==='b');
+ });
 }
 const selectedTab=query.get('tab');
 if(!selectedTab){

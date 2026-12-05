@@ -61,72 +61,142 @@ async function classroom(id){
  }
  syncTimer=setInterval(()=>refresh().catch(e=>noticeHub(e.message)),3000);await refresh();
 }
-function openingLab(){
- show(query.get('opening')==='lesson'?'Opening lessons':'Opening lab');link(hub,'‹ All lessons','/?tab=learn');
- const lines={'Sicilian Defense':'e4 c5','French Defense':'e4 e6','Caro-Kann':'e4 c6','Queen’s Gambit':'d4 d5 c4','Italian Game':'e4 e5 Nf3 Nc6 Bc4','Ruy Lopez':'e4 e5 Nf3 Nc6 Bb5','King’s Indian':'d4 Nf6 c4 g6','London System':'d4 d5 Bf4'};
- const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Practice an opening',wrap);
- const opening=select(right,'Opening',Object.keys(lines)),side=select(right,'Play as',['White','Black']),status=elem('p','',right),history=elem('p','',right);
- let c,paint,worker,version=0;
- async function reply(){
-  const stamp=version;
-  history.textContent=c.history().join(' ');
-  if(c.game_over()){status.textContent='Game finished';return;}
-  status.textContent='Analyzing…';
-  const fen=c.fen(),result=await worker.evaluate(fen,'depth 10');
-  if(stamp!==version)return;
-  if(c.turn()!==side.value[0].toLowerCase()){uci(c,result.best);paint();return reply();}
-  status.textContent='Your move';return result;
- }
- let ready;
- function reset(){
-  if(query.get('opening')==='lesson')return;
-  version++;worker?.end();worker=engine();c=new Chess();for(const m of lines[opening.value].split(' '))c.move(m);
-  left.replaceChildren();const stamp=version;
-  paint=mini(left,c,async m=>{
-   if(status.textContent!=='Your move')return;
-   status.textContent='Checking…';const best=await ready;if(stamp!==version)return;
-   const preferred=uci(new Chess(c.fen()),best.best);c.move(m);paint();
-   feedback.textContent=m.san===preferred.san?'You found the engine choice.':'You played '+m.san+'. Compare '+preferred.san+'.';
-   ready=reply();
-  },side.value==='Black');feedback.textContent='';ready=reply();
- }
- const feedback=elem('p','',right);opening.onchange=side.onchange=reset;
- const lesson=elem('details',null,right);elem('summary','Learn this opening move by move',lesson);
- if(query.get('opening')==='lesson'){
-  lesson.open=true;left.before(lesson);left.hidden=true;
-  elem('p','Play the moves shown by this opening. Switch sides to practice the response.',lesson);
-  link(lesson,'Play against Stockfish →','/?tab=learn&opening=play');
-  const controls=document.createElement('div');lesson.append(controls);
-  controls.append(opening.parentElement,side.parentElement);
-  right.hidden=true;lesson.className='hubpanel guidedLesson';
- }
- const lessonBody=elem('div',null,lesson);
- function teach(){
-  lessonBody.replaceChildren();
-  const moves=lines[opening.value].split(' '),board=new Chess();
-  const goals={'Sicilian Defense':'Black challenges d4 from the flank with the c-pawn.','French Defense':'Black prepares a central pawn push to d5.','Caro-Kann':'The c6 pawn supports d5 and leaves the light-squared bishop free.','Queen’s Gambit':'White offers the c-pawn to challenge Black’s central d5 pawn.','Italian Game':'The bishop on c4 points directly at f7.','Ruy Lopez':'White puts pressure on the knight defending e5.','King’s Indian':'Black prepares to develop the bishop on g7.','London System':'White develops the dark-squared bishop before closing the diagonal with e3.'};
-  elem('p',goals[opening.value],lessonBody);
-  const msg=elem('p','',lessonBody);msg.role='status';
-  const paint=mini(lessonBody,board,m=>{
-   const expected=moves[board.history().length];
-   if(!expected)return;
-   if(m.san!==expected){msg.textContent='That move leaves this line. Try again or reveal the next move.';return;}
-   board.move(m);advance();
-  },side.value==='Black');
-  const branches=elem('div',null,lessonBody);
-  function advance(){
-   if(board.turn()!==side.value[0].toLowerCase()&&moves[board.history().length])board.move(moves[board.history().length]);
-   branches.replaceChildren();const prefix=board.history().join(' ');const related=Object.entries(lines).filter(([name,line])=>name!==opening.value&&(!prefix||line.startsWith(prefix+' ')));if(related.length){elem('small','Other lines from here',branches);for(const [name] of related)btn(branches,name,()=>{opening.value=name;opening.onchange();});}
-   paint();msg.textContent=board.history().join(' ')+' · '+(moves[board.history().length]?'Your move':'Line complete');
-  }
-  btn(lessonBody,'Reveal next move',()=>msg.textContent=moves[board.history().length]||'Line complete');
-  btn(lessonBody,'Repeat lesson',teach);advance();
- }
- opening.onchange=side.onchange=()=>{reset();teach();};teach();
- btn(right,'Restart line',reset);btn(right,'Review this line',()=>{version++;worker.end();return reviewGame(c.pgn());});
- if(query.has('group'))elem('p','Choose your position and select Invite to classroom to create a shareable room.',right);btn(right,'Invite to classroom',()=>startClass(c));reset();
+const courses=[
+ ['Italian Game','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+','Build a pawn center and aim at f7.','Meet central pressure by developing with tempo.'],
+ ['Sicilian Defense','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5','Open the center and develop both knights.','Trade a flank pawn for a central pawn and prepare queenside play.'],
+ ['French Defense','e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4','Hold the advanced pawn chain.','Attack its base on d4.'],
+ ['Caro-Kann','e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 O-O Nc6','Use your extra space and castle.','Develop the bishop before closing the pawn chain.'],
+ ['Queen’s Gambit','d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6','Pressure d5 and develop the queenside.','Support d5 and get the king to safety.'],
+ ['Ruy Lopez','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6','Keep the bishop and reinforce e4.','Gain queenside space while developing.'],
+ ['King’s Indian','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5','Build a broad pawn center.','Fianchetto the bishop and challenge the center with e5.'],
+ ['London System','d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6','Develop the bishop outside the pawn chain.','Pressure d4 and challenge the bishop on f4.'],
+ ['Back-rank mate','Re8#','Use the open file. The enemy pawns block their king’s escape.','','6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1'],
+ ['Queen and king mate','Qg7#','Use your king to protect the mating square.','','7k/8/5KQ1/8/8/8/8/8 w - - 0 1'],
+ ['Win the promotion race','a8=Q h2 Qh1','Promote and stop the opposing pawn on its final square.','','8/P7/8/1k6/8/7p/5K2/8 w - - 0 1']
+];
+function lessonWhy(board,san){
+ const m=new Chess(board.fen()).move(san);
+ const idea={
+ 'e4':'Claim central space and open the diagonal for the bishop.',
+ 'e5':'Occupy the center and control d4 and f4.',
+ 'd4':'Claim space and control e5.','d5':'Contest the center and control e4.',
+ 'c5':'Challenge d4 with a flank pawn.','c4':'Put pressure on d5.',
+ 'c3':'Support d4 with the c-pawn.','c6':'Prepare or reinforce d5.',
+ 'e6':'Support d5 and open the dark-squared bishop’s diagonal.',
+ 'e3':'Reinforce d4 and open the light-squared bishop’s diagonal.',
+ 'd6':'Control e5 and free the c8 bishop.','Nf3':'Develop a knight toward d4 and e5.',
+ 'Nf6':'Bring a knight toward e4 and d5.','Nc3':'Add control over d5 and e4.',
+ 'Nc6':'Increase pressure on d4 and support e5.','Bc4':'Aim the bishop at f7.',
+ 'Bc5':'Aim the bishop at f2.','Bb5':'Pressure the knight on c6.',
+ 'Bb4+':'Give check and force White to respond.','Ba4':'Keep pressure on c6 while avoiding the pawn attack.',
+ 'Bb3':'Keep the bishop on the diagonal toward f7.','a6':'Take b5 away from White’s minor pieces.',
+ 'b5':'Gain space and attack the bishop on a4.','Bf4':'Develop the bishop before playing e3.',
+ 'Bf5':'Get the bishop outside the pawn chain before e6.','Bg5':'Pressure the knight on f6.',
+ 'Be7':'Clear the way for kingside castling.','Be2':'Prepare to castle.',
+ 'Bd3':'Point the bishop toward h7.','Bd6':'Challenge White’s bishop on f4.',
+ 'Be3':'Develop and support the knight on d4.','Qb6':'Pressure b2 and d4.',
+ 'g6':'Make room for the bishop on g7.','Bg7':'Control the long diagonal.',
+ 'O-O':'Move the king to safety and activate the rook.','Re1':'Support the e4 pawn.',
+ 'h6':'Ask the bishop on g5 to move or exchange.','Nbd2':'Develop without blocking the c-pawn.',
+ 'Qh1':'Block promotion before the pawn can become a queen.',
+ 'h2':'Bring the pawn one step from promotion.'
+ };
+ if(san.includes('#'))return 'Checkmate. The king has no legal escape.';
+ if(m.promotion)return 'Promote to a queen for long-range control.';
+ if(m.captured)return 'Capture on '+m.to+' and contest the center with the '+({p:'pawn',n:'knight',b:'bishop',q:'queen'})[m.piece]+'.';
+ return idea[san]||'Develop toward the center.';
 }
 
+function openingLab(){return study(Number(query.get('line'))||0,query.get('side')==='b'?'b':'w',query.get('mode')||'guide');}
+function study(index,side,mode,start=0){
+ if(!courses[index])index=0;
+ const [name,line,white,black,fen]=courses[index],moves=line.split(' ');
+ if(fen)side='w';
+ show(name);link(hub,'‹ Learn','/?tab=learn');
+ const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(mode==='test'?'Recall challenge':'Guided practice',wrap);
+ const c=new Chess(fen||undefined),key='learn:'+index+side;
+ const picker=select(right,'Lesson',courses.map(x=>x[0]));picker.selectedIndex=index;
+ picker.onchange=()=>study(picker.selectedIndex,side,mode);
+ if(!fen){const color=select(right,'Your pieces',['White','Black']);color.value=side==='w'?'White':'Black';color.onchange=()=>study(index,color.value==='White'?'w':'b',mode);}
+ elem('p',side==='w'?white:black,right);
+ if(!fen){
+  const pin='repertoire:'+index+side;
+  const save=btn(right,localStorage.getItem(pin)?'Remove from repertoire':'Save to repertoire',()=>{
+   if(localStorage.getItem(pin))localStorage.removeItem(pin);else localStorage.setItem(pin,'1');
+   save.textContent=localStorage.getItem(pin)?'Remove from repertoire':'Save to repertoire';
+  });
+ }
+ const bar=elem('progress',null,right);bar.max=moves.length;bar.style.width='100%';
+ const count=elem('small','',right,'lessonCount'),prompt=elem('h3','',right),why=elem('p','',right),feedback=elem('p','',right),tools=actions(right),log=elem('ol',null,right,'lessonLog');
+ prompt.role='status';feedback.role='status';
+ let locked=false,clean=true;
+ const paint=mini(left,c,async m=>{
+  if(locked||c.history().length>=moves.length)return;
+  const expected=moves[c.history().length];
+  if(m.san!==expected&&!(fen&&expected.endsWith('#')&&m.san.endsWith('#'))){clean=false;feedback.textContent=m.san+' is legal. Try another move for this lesson.';return;}
+  locked=true;play(m.san);feedback.textContent='Good. '+m.san+' follows the plan.';prompt.textContent='Opponent to move';
+  await new Promise(r=>setTimeout(r,480));advance();
+ },side==='b');
+ function play(san){
+  const reason=lessonWhy(c,san),m=c.move(san);paint();
+  const item=elem('li',null,null);elem('strong',(m.color===side?'You':'Opponent')+' · '+san,item);elem('div',reason,item);log.prepend(item);
+  if(m.color!==side)feedback.textContent='Opponent played '+san+'. '+reason;
+ }
+ function advance(){
+  if(c.turn()!==side&&moves[c.history().length])play(moves[c.history().length]);
+  const n=c.history().length,next=moves[n];bar.value=n;tools.replaceChildren();locked=false;
+  count.textContent=(side==='w'?'White':'Black')+' · '+Math.ceil((n-(side==='b'?1:0))/2)+' of '+Math.ceil(moves.length/2)+' moves played';
+  if(!next){
+   locked=true;prompt.textContent='Lesson complete';why.textContent=mode==='test'&&clean?'Perfect recall. You found every move without help.':'Now try the line without hints or keep playing from here.';
+   try{localStorage.setItem(key,mode==='test'&&clean?'mastered':localStorage.getItem(key)||'complete');}catch{}
+   btn(tools,'Test my memory',()=>study(index,side,'test'));
+   if(!c.game_over())btn(tools,'Continue against coach',()=>coachBoard(c,side));
+   if(!fen)btn(tools,'Play the other side',()=>study(index,side==='w'?'b':'w','guide'));
+   btn(tools,'Next lesson',()=>study((index+1)%courses.length,side,'guide'));return;
+  }
+  const reveal=()=>{const m=new Chess(c.fen()).move(next);prompt.textContent='Play '+next+' · '+m.from+' → '+m.to;why.textContent=lessonWhy(c,next);
+   for(const cell of left.querySelectorAll('[aria-label]'))if([m.from,m.to].includes(cell.getAttribute('aria-label').slice(0,2)))cell.classList.add('hintSquare');};
+  if(mode==='guide'&&!fen)reveal();else{prompt.textContent='Your move';why.textContent='Find the continuation on the board.';btn(tools,'Show move',()=>{clean=false;reveal();});}
+  btn(tools,'Restart',()=>study(index,side,mode));
+  if(!fen){
+   btn(tools,'Explore from here',()=>coachBoard(c,side));
+   if(n>0)for(const [j,[other,path,,,end]] of courses.entries()){
+    if(end||j===index)continue;
+    const branch=path.split(' ');
+    if(branch[n]!==next&&branch.slice(0,n).join(' ')===c.history().join(' ')){
+     btn(tools,'Instead play '+branch[n]+' · '+other,()=>study(j,side,mode,n));
+    }
+   }
+  }
+ }
+ for(const san of moves.slice(0,start))play(san);
+ advance();
+}
+function coachBoard(c=new Chess(),side='w',group=false){
+ show(group?'Position classroom':'Play against coach');link(hub,'‹ Learn','/?tab=learn');
+ const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(group?'Set up your position':'Practice game',wrap);
+ const msg=elem('p','',right),history=elem('p','',right);msg.role='status';let busy=false;
+ const paint=mini(left,c,async m=>{if(busy||c.game_over()||!group&&c.turn()!==side)return;c.move(m);paint();await update();},side==='b');
+ async function think(){
+  const worker=engine();try{return (await worker.evaluate(c.fen(),'depth 10')).best;}finally{worker.end();}
+ }
+ async function update(){
+  history.textContent=c.history().join(' ');
+  if(c.game_over()){msg.textContent=c.in_checkmate()?'Checkmate':'Draw';return;}
+  if(group){msg.textContent='Move both sides to reach a position. Invite friends to submit their own continuations.';return;}
+  if(c.turn()===side){msg.textContent='Your move';return;}
+  busy=true;msg.textContent='Coach is thinking…';
+  try{const m=uci(c,await think());paint();await update();msg.textContent='Coach played '+m.san+'. '+msg.textContent;}catch(e){msg.textContent=e.message;btn(right,'Retry',update);}finally{busy=false;}
+ }
+ if(group)btn(right,'Create classroom invite',()=>startClass(c));
+ else{
+  btn(right,'Ask coach',async()=>{if(busy||c.game_over())return;busy=true;try{const m=uci(new Chess(c.fen()),await think());msg.textContent='Try '+m.san+' ('+m.from+' → '+m.to+').';}finally{busy=false;}});
+  btn(right,'Review this game',()=>{if(!c.history().length)bad('Play a move first.');return reviewGame(c.pgn());});
+  btn(right,'New game as '+(side==='w'?'Black':'White'),()=>coachBoard(new Chess(),side==='w'?'b':'w'));
+ }
+ btn(right,'Undo',()=>{if(busy)return;c.undo();if(!group&&c.turn()!==side)c.undo();paint();return update();});
+ update();
+}
 async function downloadPack(){
  const response=await fetch('/chess.js');if(!response.ok)throw Error('Could not load chess rules.');
  const rules=await response.text(),pool=puzzleList.slice(),pack=[];
