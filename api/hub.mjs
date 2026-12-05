@@ -157,10 +157,28 @@ export default wrapper(async(req,res,b)=>{
  if(action==='google-login')return googleLogin(req,res,b,name);
  if(action==='profile')return {...await profile(name),visibility:name?(await read('visibility/'+name))?.value||{}:{},googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
+ if(action==='style'){
+  if(!name)fail('Sign in to train against your style.',401);
+  const ids=(await profile(name)).games||[];
+  const rows=await Promise.all(ids.slice(0,16).map(async id=>(await read(roomKey(id)))?.value));
+  const samples=[];
+  for(const g of rows){
+   if(!g||g.phase!=='finished'||!g.moves?.length||g.startFen)continue;
+   const color=g.names.w===name?'w':g.names.b===name?'b':null;
+   if(!color)continue;
+   const chess=new Chess();
+   for(const san of g.moves.slice(0,60)){
+    const fen=chess.fen().split(' ').slice(0,4).join(' '),m=chess.move(san);
+    if(!m)break;
+    if(m.color===color)samples.push({fen,san:m.san,piece:m.piece,capture:!!m.captured,check:/[+#]/.test(m.san)});
+   }
+  }
+  return {samples};
+ }
  if(action==='standings'){
   const ladder=(await read('competition/ratings'))?.value||{},players=ladder.players||{},weekly=ladder.week?.id===Math.floor((Date.now()+259200000)/604800000)?ladder.week.points:{};
   const listed=(await read('directory/players'))?.value||{};
-  return {players:Object.entries(players).filter(([id])=>Object.hasOwn(listed,id)).map(([id,r])=>({username:listed[id].username,bullet:r.bullet,blitz:r.blitz,rapid:r.rapid,weekly:weekly[id]??null}))};
+  return {players:Object.entries(players).filter(([id])=>Object.hasOwn(listed,id)).map(([id,r])=>({username:listed[id].username,bullet:r.bullet,blitz:r.blitz,rapid:r.rapid,weekly:weekly[id]??null,medals:Object.values(ladder.badges?.[id]||{})}))};
  }
  if(action==='watch'){
   const listed=(await read('directory/players'))?.value||{};

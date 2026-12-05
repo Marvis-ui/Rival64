@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'app.rival64.nativeboard'
+ compileSdk 35
+ defaultConfig { applicationId 'app.rival64.nativeboard'; minSdk 29; targetSdk 35; versionCode 1; versionName '0.1' }
+ sourceSets.main.assets.srcDir "$buildDir/rules"
+}
+tasks.register('copyRules', Copy) {
+ from '../public/chess.js', '../mobile/board.js'
+ into "$buildDir/rules"
+}
+preBuild.dependsOn copyRules

@@ -4,7 +4,12 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [Sources]
+    sources:
+      - Sources
+      - path: ../public/chess.js
+        buildPhase: resources
+      - path: ../mobile/board.js
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.rival64.mobile

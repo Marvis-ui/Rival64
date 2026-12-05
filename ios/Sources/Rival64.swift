@@ -25,6 +25,7 @@ struct Home: View {
                     }
                 }.navigationTitle("Rival64")
             }.tabItem { Label("Chess", systemImage:"house") }
+            OfflineBoard().tabItem { Label("Pass and play",systemImage:"square.grid.3x3") }
             MatchClock().tabItem { Label("Offline clock",systemImage:"timer") }
         }.sheet(isPresented:$showing) { Browser(url:URL(string:"https://rival64.vercel.app/"+route)!) }
     }

@@ -196,7 +196,7 @@ $('homeButton').onclick=goHome;document.querySelector('.brand').onclick=e=>{e.pr
 window.addEventListener('popstate',()=>location.reload());
 if(id){enter('friend');refresh();}else homeScreen();
 let lastPoll=0;
-setInterval(()=>{const now=performance.now(),delay=pendingMove?90:game?.phase==='playing'&&game?.color&&game.color!==game.turn?180:850;if(now-lastPoll>=delay&&!document.hidden&&game?.next==null&&!(game?.phase==='finished'&&!game?.color)){lastPoll=now;refresh();}},90);
+setInterval(()=>{const now=performance.now(),delay=liveEvents?.readyState===1?(pendingMove?270:1200):pendingMove?90:game?.phase==='playing'&&game?.color&&game.color!==game.turn?180:850;if(now-lastPoll>=delay&&!document.hidden&&game?.next==null&&!(game?.phase==='finished'&&!game?.color)){lastPoll=now;refresh();}},90);
 setInterval(()=>{clocks();const el=$('reconnecting');el.hidden=!id||!retryAt;if(!el.hidden)el.textContent='Connection interrupted · Retrying in '+Math.max(0,Math.ceil((retryAt-Date.now())/1000))+'s';},120);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){retryAt=0;refresh();}});
 addEventListener('pageshow',()=>{retryAt=0;refresh();});

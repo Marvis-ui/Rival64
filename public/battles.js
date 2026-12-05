@@ -173,9 +173,24 @@ function study(index,side,mode,start=0){
  for(const san of moves.slice(0,start))play(san);
  advance();
 }
-function coachBoard(c=new Chess(),side='w',group=false){
+function styleMove(c,samples){
+ const fen=c.fen().split(' ').slice(0,4).join(' '),moves=c.moves({verbose:true});
+ const seen=samples.filter(x=>x.fen===fen);
+ const rate=fn=>samples.filter(fn).length/samples.length;
+ const best=moves.map(m=>({m,score:seen.filter(x=>x.san===m.san).length*20+
+  rate(x=>x.piece===m.piece)*3+(m.captured?rate(x=>x.capture)*5:0)+(/[+#]/.test(m.san)?rate(x=>x.check)*6:0)+
+  (m.san.endsWith('#')?100000:0)+(m.promotion==='q'?3:0)+Math.random()})).sort((a,b)=>b.score-a.score)[0].m;
+ return c.move(best);
+}
+function coachBoard(c=new Chess(),side='w',group=false,samples=null){
  show(group?'Position classroom':'Play against coach');link(hub,'‹ Learn','/?tab=learn');
  const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(group?'Set up your position':'Practice game',wrap);
+ if(samples){
+  $('hubTitle').textContent='Play your style';
+  const pct=fn=>Math.round(100*samples.filter(fn).length/samples.length);
+  elem('p',samples.length+' sampled moves · '+pct(x=>x.capture)+'% captures · '+pct(x=>x.check)+'% checks',right);
+  elem('p','The bot repeats familiar positions and favors your usual pieces and tactics. It does not reproduce your rating.',right);
+ }
  const msg=elem('p','',right),history=elem('p','',right);msg.role='status';let busy=false;
  const paint=mini(left,c,async m=>{if(busy||c.game_over()||!group&&c.turn()!==side)return;c.move(m);paint();await update();},side==='b');
  async function think(){
@@ -187,13 +202,13 @@ function coachBoard(c=new Chess(),side='w',group=false){
   if(group){msg.textContent='Move both sides to reach a position. Invite friends to submit their own continuations.';return;}
   if(c.turn()===side){msg.textContent='Your move';return;}
   busy=true;msg.textContent='Coach is thinking…';
-  try{const m=uci(c,await think());paint();await update();msg.textContent='Coach played '+m.san+'. '+msg.textContent;}catch(e){msg.textContent=e.message;btn(right,'Retry',update);}finally{busy=false;}
+  try{const m=samples?styleMove(c,samples):uci(c,await think());paint();await update();msg.textContent='Coach played '+m.san+'. '+msg.textContent;}catch(e){msg.textContent=e.message;btn(right,'Retry',update);}finally{busy=false;}
  }
  if(group)btn(right,'Create classroom invite',()=>startClass(c));
  else{
   btn(right,'Ask coach',async()=>{if(busy||c.game_over())return;busy=true;try{const m=uci(new Chess(c.fen()),await think());msg.textContent='Try '+m.san+' ('+m.from+' → '+m.to+').';}finally{busy=false;}});
   btn(right,'Review this game',()=>{if(!c.history().length)bad('Play a move first.');return reviewGame(c.pgn());});
-  btn(right,'New game as '+(side==='w'?'Black':'White'),()=>coachBoard(new Chess(),side==='w'?'b':'w'));
+  btn(right,'New game as '+(side==='w'?'Black':'White'),()=>coachBoard(new Chess(),side==='w'?'b':'w',false,samples));
  }
  btn(right,'Undo',()=>{if(busy)return;c.undo();if(!group&&c.turn()!==side)c.undo();paint();return update();});
  update();

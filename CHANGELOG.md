@@ -1,5 +1,12 @@
 # Rival64 changes
 
+## Shared updates, practice opponents and mobile source
+- Event streams watch the shared room version and notify clients when another instance writes a move. Browser polling remains as fallback.
+- Practice against a move-frequency model from recent signed-in online games. Puzzle statistics recommend a focus once a theme has three attempts.
+- Weekly divisions and collectible badges settle on the following week's first rated result.
+- Extended German, French and Spanish labels for common controls. Dynamic content remains partly English.
+- Native offline board source for iOS and Android with shared chess rules. Neither mobile build has been signed or released.
+
 ## Competition, coaching and sync
 - Same-instance room change notifications with polling fallback. Public rated standings and weekly points for listed accounts. Both players must enable broadcasting for directory inclusion.
 - New upheld fair-play cases pause new rated searches for 24 hours. Appeals require a different reviewer.

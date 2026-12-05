@@ -117,7 +117,7 @@ async function accountScreen(){
  call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:'',blocked:' · Blocked',unavailable:' · Unavailable'})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
  for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
  link(clubs,'Browse my clubs','/?tab=clubs');
- const language=select(settings,'Navigation language',['English','Deutsch','Français','Español']);language.value=localStorage.getItem('navLanguage')||'English';language.onchange=()=>{localStorage.setItem('navLanguage',language.value);translateNav();};
+ const language=select(settings,'Interface language (partial translations)',['English','Deutsch','Français','Español']);language.value=localStorage.getItem('navLanguage')||'English';language.onchange=()=>{localStorage.setItem('navLanguage',language.value);location.reload();};
  btn(settings,'Board & pieces',()=>$('preferences').click());logout(settings);
  const cases=elem('section',null,settings);
  async function showCases(body){
@@ -380,6 +380,12 @@ async function puzzleScreen(survival=false,race=false){
    }else elem('p','No rated attempts this week.',box);
   }
   elem('h3','All-time themes',box);
+  const weak=Object.entries(progress.themes).filter(([,t])=>t.attempts>=3).sort((a,b)=>a[1].solved/a[1].attempts-b[1].solved/b[1].attempts)[0];
+  if(weak){
+   const [theme,t]=weak;
+   elem('h3','Your next training goal',box);
+   elem('p',theme+' has your lowest first-try accuracy ('+t.solved+'/'+t.attempts+'). '+({Mate:'Before checking, count every escape square.',Capture:'Calculate the recapture before taking material.',Check:'Compare every legal check and the strongest reply.',Promotion:'Count pawn moves and check whether the promotion square is defended.'}[theme]||'Look for loose pieces and double attacks.'),box);
+  }
   for(const [theme,t] of Object.entries(progress.themes))elem('div',theme+' · '+t.solved+' / '+t.attempts+' solved first try',box);
  }
  function syncTraining(changes={},result){
@@ -473,7 +479,14 @@ async function community(){
    function paint(){
     const key=pool.value.toLowerCase();list.replaceChildren();
     if(key==='weekly')elem('p','Resets Monday at 00:00 UTC. Win 2 points, draw 1, loss 0. Separate from ratings.',list);const eligible=players.filter(x=>x[key]!=null);if(!eligible.length)elem('p','No listed players in this competition yet.',list);
-    eligible.sort((a,b)=>b[key]-a[key]).slice(0,100).forEach((x,i)=>elem('p',(i+1)+'   '+x.username+' · '+x[key],list));
+    if(key==='weekly')elem('p','Earn a season badge at 2 points (Bronze), 8 (Silver), 16 (Gold) or 30 (Diamond). Badges settle after the first rated result next week.',list);
+    let previous='';
+    eligible.sort((a,b)=>b[key]-a[key]).slice(0,100).forEach((x,i)=>{
+     const tier=x.weekly>=30?'Diamond':x.weekly>=16?'Gold':x.weekly>=8?'Silver':x.weekly>=2?'Bronze':'Placement';
+     if(key==='weekly'&&tier!==previous){elem('h3',tier,list);previous=tier;}
+     const medals=x.medals||[];
+     elem('p',(i+1)+'   '+x.username+' · '+x[key]+(medals.length?' · '+medals.length+' badges · Latest '+medals.at(-1):''),list);
+    });
    }
    pool.onchange=paint;paint();
   }).catch(e=>noticeHub(e.message));
@@ -572,6 +585,11 @@ async function learnScreen(){
  }
  if(query.has('class'))return classroom(query.get('class'));
  if(query.has('opening'))return openingLab();
+ if(query.has('style')){
+  const {samples}=await call('style');
+  if(!samples.length){show('Play your style');elem('p','Finish an online game while signed in to build your practice opponent.',hub);return;}
+  return coachBoard(new Chess(),'w',false,samples);
+ }
  if(query.has('hill'))return hillBoard();
  if(query.has('coach'))return coachBoard();
  if(query.has('room'))return coachBoard(new Chess(),'w',true);
@@ -600,7 +618,7 @@ async function learnScreen(){
  function choose(end){openings.setAttribute('aria-pressed',String(!end));endings.setAttribute('aria-pressed',String(end));render(end);}
  choose(false);
  const practice=panel('Practice',aside);
- for(const [name,copy,path] of [['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
+ for(const [name,copy,path] of [['Play your style','Practice against an opponent modeled on your recent signed-in games.','style'],['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
   const a=link(practice,'','/?tab=learn&'+path+'=1');a.className='practiceLink';elem('strong',name+' →',a);elem('p',copy,a);
  }
  const repertoire=panel('My repertoire',aside);let pins=0;
@@ -665,3 +683,77 @@ function hillBoard(){
  });
  btn(right,'New game',hillBoard);
 }
+
+(function localize(){
+ const index=['Deutsch','Français','Español'].indexOf(localStorage.getItem('navLanguage'));
+ if(index<0)return;
+ const labels=new Map(`Play online|Online spielen|Jouer en ligne|Jugar en línea
+Play lobby|Spiellobby|Salon de jeu|Sala de juego
+Find a match|Partie suchen|Trouver une partie|Buscar partida
+Play a bot|Gegen einen Bot spielen|Jouer contre un robot|Jugar contra un bot
+Challenge a friend|Freund herausfordern|Défier un ami|Desafiar a un amigo
+Pass and play|Am selben Gerät|Sur le même appareil|En el mismo dispositivo
+New game|Neue Partie|Nouvelle partie|Nueva partida
+Rematch|Revanche|Revanche|Revancha
+Resign|Aufgeben|Abandonner|Rendirse
+Flip board|Brett drehen|Retourner l’échiquier|Girar tablero
+Board settings|Bretteinstellungen|Réglages de l’échiquier|Ajustes del tablero
+Move history|Zugliste|Historique des coups|Historial de jugadas
+Puzzles|Aufgaben|Problèmes|Problemas
+Show hint|Hinweis anzeigen|Afficher un indice|Mostrar pista
+Skip puzzle|Aufgabe überspringen|Passer|Saltar problema
+Puzzle modes|Aufgabenmodi|Modes de problèmes|Modos de problemas
+My puzzle stats|Meine Statistik|Mes statistiques|Mis estadísticas
+Puzzle battle|Aufgabenduell|Duel de problèmes|Duelo de problemas
+Puzzle race|Aufgabenrennen|Course de problèmes|Carrera de problemas
+Missed tactics|Verpasste Taktiken|Tactiques manquées|Tácticas falladas
+My game puzzles|Aufgaben aus meinen Partien|Mes positions|Mis posiciones
+Download offline pack|Offline-Paket laden|Télécharger le pack|Descargar paquete
+Learn|Lernen|Apprendre|Aprender
+Lesson library|Lektionen|Leçons|Lecciones
+Openings|Eröffnungen|Ouvertures|Aperturas
+Endgames|Endspiele|Finales|Finales
+Practice|Üben|Entraînement|Práctica
+My repertoire|Mein Repertoire|Mon répertoire|Mi repertorio
+From your games|Aus deinen Partien|Vos parties|Tus partidas
+Start lesson →|Lektion starten →|Commencer →|Empezar →
+Play against coach|Gegen Trainer spielen|Jouer contre le coach|Jugar contra el entrenador
+Play your style|Dein Spielstil|Votre style|Tu estilo
+Ask coach|Trainer fragen|Demander au coach|Preguntar al entrenador
+Undo|Zurücknehmen|Annuler|Deshacer
+Restart|Neu starten|Recommencer|Reiniciar
+Show move|Zug zeigen|Montrer le coup|Mostrar jugada
+Next lesson|Nächste Lektion|Leçon suivante|Siguiente lección
+Test my memory|Wissen testen|Tester ma mémoire|Probar mi memoria
+Game review|Partieanalyse|Analyse|Análisis
+Show best move|Besten Zug zeigen|Meilleur coup|Mejor jugada
+Retry biggest mistake|Größten Fehler üben|Rejouer la plus grosse erreur|Repetir el mayor error
+Download annotated PGN|Kommentierte PGN laden|Télécharger le PGN annoté|Descargar PGN anotado
+Clubs & tournaments|Vereine und Turniere|Clubs et tournois|Clubes y torneos
+Global standings|Weltrangliste|Classement mondial|Clasificación mundial
+Watch live|Live zuschauen|En direct|Ver en directo
+Your clubs|Deine Vereine|Vos clubs|Tus clubes
+Create club|Verein gründen|Créer un club|Crear club
+Your account|Dein Konto|Votre compte|Tu cuenta
+Sign in|Anmelden|Connexion|Iniciar sesión
+Sign out|Abmelden|Déconnexion|Cerrar sesión
+Create account|Konto erstellen|Créer un compte|Crear cuenta
+Edit profile|Profil bearbeiten|Modifier le profil|Editar perfil
+Save|Speichern|Enregistrer|Guardar
+Cancel|Abbrechen|Annuler|Cancelar
+↓ Download app|↓ App herunterladen|↓ Télécharger|↓ Descargar app`.split('\n').map(line=>{const words=line.split('|');return [words[0],words[index+1]];}));
+ const selector='button:not(.sq),h1,h2,h3,summary,.learnHero a,.practiceLink strong,.downloadApp';
+ function translate(el){
+  if(!el?.matches?.(selector)||el.closest('.rail,[contenteditable]'))return;
+  for(const n of el.childNodes)if(n.nodeType===3&&labels.has(n.data.trim())){
+   const value=labels.get(n.data.trim());if(n.data.trim()!==value)n.data=n.data.replace(n.data.trim(),value);
+   el.lang=['de','fr','es'][index];
+  }
+ }
+ function scan(el){translate(el);el.querySelectorAll?.(selector).forEach(translate);}
+ scan(document.body);
+ new MutationObserver(changes=>{for(const change of changes){
+  translate(change.target.nodeType===3?change.target.parentElement:change.target);
+  for(const node of change.addedNodes)if(node.nodeType===1)scan(node);
+ }}).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();

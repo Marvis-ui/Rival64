@@ -28,6 +28,11 @@ test('sync isolation, private standings, independent appeals and live notificati
  const stream=new EventEmitter(),events=[];stream.setHeader=()=>{};stream.write=x=>events.push(x);
  const listening=game({method:'GET',query:{route:id,events:'1'}},stream);
  try{
+  await new Promise(r=>setTimeout(r,300));
+  const initial=events.length;
+  await change('rooms/'+id,g=>({...g,externalRevision:1}));
+  await new Promise(r=>setTimeout(r,650));
+  assert.ok(events.length>initial,'shared storage update reaches stream without local notification');
   const move=await invoke(game,{from:'e2',to:'e4',ply:0},a,{route:id+'/move'});
   assert.equal(move.code,200);assert.ok(events.includes('data: refresh\n\n'));
  }finally{stream.emit('close');await listening;}
