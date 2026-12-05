@@ -121,15 +121,16 @@ function study(index,side,mode,start=0){
  elem('p',side==='w'?white:black,right);
  if(!fen){
   const pin='repertoire:'+index+side;
-  const save=btn(right,localStorage.getItem(pin)?'Remove from repertoire':'Save to repertoire',()=>{
-   if(localStorage.getItem(pin))localStorage.removeItem(pin);else localStorage.setItem(pin,'1');
-   save.textContent=localStorage.getItem(pin)?'Remove from repertoire':'Save to repertoire';
+  const save=btn(right,learned(pin)?'Remove from repertoire':'Save to repertoire',()=>{
+   if(learned(pin))saveLearning(pin,'removed');else saveLearning(pin,'1');
+   save.textContent=learned(pin)?'Remove from repertoire':'Save to repertoire';
   });
  }
  const bar=elem('progress',null,right);bar.max=moves.length;bar.style.width='100%';
  const count=elem('small','',right,'lessonCount'),prompt=elem('h3','',right),why=elem('p','',right),feedback=elem('p','',right),tools=actions(right),log=elem('ol',null,right,'lessonLog');
  prompt.role='status';feedback.role='status';
  let locked=false,clean=true;
+ if(window.speechSynthesis)btn(right,'Read lesson aloud',()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([prompt.textContent,why.textContent,feedback.textContent].join('. ')));});
  const paint=mini(left,c,async m=>{
   if(locked||c.history().length>=moves.length)return;
   const expected=moves[c.history().length];
@@ -148,7 +149,7 @@ function study(index,side,mode,start=0){
   count.textContent=(side==='w'?'White':'Black')+' · '+Math.ceil((n-(side==='b'?1:0))/2)+' of '+Math.ceil(moves.length/2)+' moves played';
   if(!next){
    locked=true;prompt.textContent='Lesson complete';why.textContent=mode==='test'&&clean?'Perfect recall. You found every move without help.':'Now try the line without hints or keep playing from here.';
-   try{localStorage.setItem(key,mode==='test'&&clean?'mastered':localStorage.getItem(key)||'complete');}catch{}
+   try{saveLearning(key,mode==='test'&&clean?'mastered':learned(key)||'complete');}catch{}
    btn(tools,'Test my memory',()=>study(index,side,'test'));
    if(!c.game_over())btn(tools,'Continue against coach',()=>coachBoard(c,side));
    if(!fen)btn(tools,'Play the other side',()=>study(index,side==='w'?'b':'w','guide'));

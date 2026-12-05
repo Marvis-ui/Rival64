@@ -249,6 +249,19 @@ function mountReview(right,place,data,go,position,variation){
  const report=elem('section',null,null,'coachReport');right.prepend(report);
  const card=elem('div',null,report,'coachCard'),title=elem('strong','Game Review',card),detail=elem('p','Analyzing the game with Stockfish…',card);
  const controls=actions(report),rows=[],buttons=[];
+ const exporter=btn(controls,'Download annotated PGN',()=>{
+  const game=new Chess(data.fen||undefined);
+  const tokens=data.moves.map((san,i)=>{
+   const number=game.fen().split(' ')[5],prefix=game.turn()==='w'?number+'. ':i===0?number+'... ':'';
+   game.move(san);const row=rows[i];
+   return prefix+san+(row?' {'+row.grade+' | White '+evalText(row.after)+(row.best?' | Best '+row.best.san:'')+'}':'');
+  });
+  const headers='[Event "Rival64 review"]\n[Result "*"]\n'+(data.fen?'[SetUp "1"]\n[FEN "'+new Chess(data.fen).fen()+'"]\n':'');
+  const url=URL.createObjectURL(new Blob([headers+'\n'+tokens.join(' ')+' *\n'],{type:'application/x-chess-pgn'}));
+  const a=document.createElement('a');a.href=url;a.download='Rival64-review.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ });
+ exporter.disabled=true;
+ if(window.speechSynthesis)btn(controls,'Read explanation',()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(detail.textContent));});
  const practice=elem('section',null,report);
  const side=select(practice,'Train',['White','Black']);
  const drill=elem('div',null,practice);
@@ -264,6 +277,14 @@ function mountReview(right,place,data,go,position,variation){
   },row.side==='b');
   btn(drill,'Reveal answer',()=>msg.textContent=row.best.san+' · '+explainLine(row));
   btn(drill,'Save to my puzzles',async()=>{await call('practice',{fen:row.fen,san:row.best.san});noticeHub('Saved to My game puzzles.');});
+ });
+ btn(practice,'Save recurring mistakes',async()=>{
+  const candidates=rows.filter(x=>x.best&&x.side===side.value[0].toLowerCase()&&x.loss>=.05&&x.best.san!==x.move.san);
+  const theme=x=>x.best.captured?'capture':x.best.san.includes('+')||x.best.san.includes('#')?'check':x.best.piece;
+  const repeated=candidates.filter(x=>candidates.some(y=>y!==x&&theme(y)===theme(x))).sort((a,b)=>b.loss-a.loss).slice(0,5);
+  if(!repeated.length){noticeHub('No repeated missed move types found for this side so far.');return;}
+  for(const row of repeated)await call('practice',{fen:row.fen,san:row.best.san});
+  noticeHub('Practice these '+repeated.length+' positions in Learn → From your games.');
  });
  const bestButton=btn(controls,'Show best move',()=>{
   const row=rows[position()-1];if(!row?.best)return;variation(row);
@@ -289,7 +310,7 @@ function mountReview(right,place,data,go,position,variation){
   const cell=place.querySelector('[aria-label^="'+row.move.to+' "]');if(cell){cell.classList.add('reviewMark');cell.dataset.grade=grades[row.grade][0];cell.style.setProperty('--grade',grades[row.grade][1]);}
  }
  analyzeLine(data,row=>{
-  rows.push(row);const [symbol,color]=grades[row.grade],b=buttons[row.i];b.textContent+='  '+symbol+' '+row.grade;b.style.color=color;
+  rows.push(row);exporter.disabled=rows.length!==data.moves.length;const [symbol,color]=grades[row.grade],b=buttons[row.i];b.textContent+='  '+symbol+' '+row.grade;b.style.color=color;
   const point=btn(graph,'',()=>go(row.i+1));point.title=row.move.san+' · '+evalText(row.after);point.setAttribute('aria-label',point.title);
   point.style.height=(50+47*Math.tanh(row.after/400))+'%';point.style.borderColor=color;
   progress.textContent=rows.length===data.moves.length?'Review complete · Stockfish 10':rows.length+' / '+data.moves.length+' moves analyzed';

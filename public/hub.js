@@ -117,6 +117,7 @@ async function accountScreen(){
  call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:'',blocked:' · Blocked',unavailable:' · Unavailable'})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
  for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
  link(clubs,'Browse my clubs','/?tab=clubs');
+ const language=select(settings,'Navigation language',['English','Deutsch','Français','Español']);language.value=localStorage.getItem('navLanguage')||'English';language.onchange=()=>{localStorage.setItem('navLanguage',language.value);translateNav();};
  btn(settings,'Board & pieces',()=>$('preferences').click());logout(settings);
  const cases=elem('section',null,settings);
  async function showCases(body){
@@ -137,7 +138,7 @@ async function accountScreen(){
  }
  btn(settings,'Reports and appeals',()=>showCases());
  const controlsByKey={};
- for(const [key,title] of Object.entries({listed:'Include me in partial username searches',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
+ for(const [key,title] of Object.entries({listed:'List my username in search and rated standings',broadcast:'Allow listed rated games in Watch live when both players agree',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
   const l=elem('label',null,settings),box=elem('input',null,l);box.type='checkbox';box.checked=!!a.visibility?.[key];l.append(' '+title);controlsByKey[key]=box;
  }
  btn(settings,'Save social settings',async()=>{await call('visibility',Object.fromEntries(Object.entries(controlsByKey).map(([k,v])=>[k,v.checked])));location.reload();});
@@ -357,10 +358,18 @@ async function puzzleScreen(survival=false,race=false){
   elem('p','Hints and wrong moves count as misses. Skips, races and retries are unrated.',box);
   const recent=progress.recent||[];
   if(recent.length){
+   const days=new Set(recent.filter(x=>x.solved).map(x=>Math.floor(x.time/86400000)));
+   let day=Math.floor(Date.now()/86400000),streak=0;if(!days.has(day))day--;
+   while(days.has(day--))streak++;
+   elem('strong',streak+' day solving streak · UTC',box);
+   const total=recent.filter(x=>x.solved).length;
+   if(total)elem('p','Achievements · '+[1,10,25,50,100].filter(n=>total>=n).map(n=>n+' solved').join(' · '),box);
    const week=recent.filter(x=>Date.now()-x.time<604800000);
    elem('h3','Last 7 days',box);
    elem('small','Based on your latest 100 rated attempts',box);
    if(week.length){
+    const previous=recent.filter(x=>Date.now()-x.time>=604800000&&Date.now()-x.time<1209600000);
+    if(previous.length)elem('p','Previous week · '+previous.filter(x=>x.solved).length+'/'+previous.length+' first try',box);
     const wins=week.filter(x=>x.solved),times=wins.map(x=>x.seconds).sort((a,b)=>a-b);
     elem('p',wins.length+'/'+week.length+' first try · '+Math.round(100*wins.length/week.length)+'%',box);
     if(times.length)elem('p','Median solve time · '+((times[Math.floor(times.length/2)]+times[Math.floor((times.length-1)/2)])/2)+'s',box);
@@ -456,10 +465,32 @@ async function puzzleScreen(survival=false,race=false){
  }return puzzle();
 }
 async function community(){
- show('Clubs & tournaments');await profile();if(!account.name){signin(panel('Join your club'));return;}
+ show('Clubs & tournaments');
+ if(!query.get('club')){
+  const board=panel('Global standings'),pool=select(board,'Competition',['Bullet','Blitz','Rapid','Weekly']),list=elem('div',null,board);
+  elem('small','Listed players with rated game history. Enable listing in Account settings.',board);
+  call('standings').then(({players})=>{
+   function paint(){
+    const key=pool.value.toLowerCase();list.replaceChildren();
+    if(key==='weekly')elem('p','Resets Monday at 00:00 UTC. Win 2 points, draw 1, loss 0. Separate from ratings.',list);const eligible=players.filter(x=>x[key]!=null);if(!eligible.length)elem('p','No listed players in this competition yet.',list);
+    eligible.sort((a,b)=>b[key]-a[key]).slice(0,100).forEach((x,i)=>elem('p',(i+1)+'   '+x.username+' · '+x[key],list));
+   }
+   pool.onchange=paint;paint();
+  }).catch(e=>noticeHub(e.message));
+  const live=panel('Watch live'),games=elem('div',null,live);
+  async function reload(){const r=await call('watch');games.replaceChildren();if(!r.games.length)elem('p','No public rated games in progress.',games);
+   for(const g of r.games)link(games,g.w+' vs '+g.b+' · Move '+Math.ceil(g.ply/2),'/?game='+g.id).className='practiceLink';
+  }
+  btn(live,'Refresh live games',reload);reload().catch(e=>noticeHub(e.message));
+ }
+ await profile();if(!account.name){signin(panel('Join your club'));return;}
  const id=query.get('club'),event=query.get('event');
  if(!id){const p=panel('Your clubs'),list=elem('div',null,p,'rows');
   await Promise.all(account.clubs.map(async id=>{const c=await call('club-get',{club:id});link(list,c.title,'/?tab=clubs&club='+id);}));
+  const feed=panel('Club activity');
+  const updates=await Promise.all(account.clubs.map(async club=>{const c=await call('club-get',{club});return (c.events||[]).slice(0,3).map(e=>({club,title:c.title,event:e}));}));
+  if(!updates.flat().length)elem('p','New events from your clubs appear here.',feed);
+  for(const x of updates.flat())link(feed,x.title+' · '+x.event.title,'/?tab=clubs&club='+x.club+'&event='+x.event.id).className='practiceLink';
   const title=input(p,'Club name');btn(p,'Create club',async()=>{const c=await call('club-new',{title:title.value});location.href='/?tab=clubs&club='+c.id;});return;
  }
  const act=(action,b={})=>call(action,{club:id,event,...b});const c=await act('club-get');$('hubTitle').textContent=c.title;
@@ -524,14 +555,29 @@ async function community(){
   }}
  }await refreshEvent();
 }
+let learner='',learningWrites=Promise.resolve();
+function learned(k){return localStorage.getItem(learner+k);}
+function saveLearning(k,v){
+ if(v==='removed')localStorage.removeItem(learner+k);else localStorage.setItem(learner+k,v);
+ if(learner)learningWrites=learningWrites.then(()=>call('learning',{changes:{[k]:v}})).catch(()=>noticeHub('Saved on this device. Account sync failed.'));
+}
 async function learnScreen(){
+ const owner=await profile().catch(()=>null);
+ if(owner?.name){
+  learner='user:'+owner.name+':';
+  try{
+   const result=await call('learning');
+   for(const [k,v] of Object.entries(result.values))if(v==='removed')localStorage.removeItem(learner+k);else localStorage.setItem(learner+k,v);
+  }catch{noticeHub('Using progress on this device.');}
+ }
  if(query.has('class'))return classroom(query.get('class'));
  if(query.has('opening'))return openingLab();
+ if(query.has('hill'))return hillBoard();
  if(query.has('coach'))return coachBoard();
  if(query.has('room'))return coachBoard(new Chess(),'w',true);
  show('Learn');
  const layout=elem('div',null,hub,'academy'),main=elem('section',null,layout),aside=elem('aside',null,layout);
- const done=i=>localStorage.getItem('learn:'+i+'w')||localStorage.getItem('learn:'+i+'b');
+ const done=i=>learned('learn:'+i+'w')||learned('learn:'+i+'b');
  const next=Math.max(0,courses.findIndex((_,i)=>!done(i)));
  const hero=elem('section',null,main,'learnHero');
  elem('small','YOUR NEXT LESSON   ·   '+courses.filter((_,i)=>done(i)).length+' / '+courses.length+' COMPLETE',hero);
@@ -554,15 +600,19 @@ async function learnScreen(){
  function choose(end){openings.setAttribute('aria-pressed',String(!end));endings.setAttribute('aria-pressed',String(end));render(end);}
  choose(false);
  const practice=panel('Practice',aside);
- for(const [name,copy,path] of [['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
+ for(const [name,copy,path] of [['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
   const a=link(practice,'','/?tab=learn&'+path+'=1');a.className='practiceLink';elem('strong',name+' →',a);elem('p',copy,a);
  }
  const repertoire=panel('My repertoire',aside);let pins=0;
  for(const [i,[name]] of courses.entries())for(const color of ['w','b']){
-  if(!localStorage.getItem('repertoire:'+i+color))continue;
+  if(!learned('repertoire:'+i+color))continue;
   pins++;link(repertoire,name+' · '+(color==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+color).className='practiceLink';
  }
- if(!pins)elem('p','Save an opening and your preferred side during a lesson. Your repertoire stays on this device.',repertoire);
+ if(!pins)elem('p','Save an opening and your preferred side during a lesson. Sign in to sync new saves across devices.',repertoire);
+ if(learner){
+  const legacy=Object.fromEntries(Object.keys(localStorage).filter(k=>/^(learn|repertoire):[0-9]{1,3}[wb]$/.test(k)).map(k=>[k,localStorage.getItem(k)]));
+  if(Object.keys(legacy).length&&!localStorage.getItem(learner+'imported'))btn(repertoire,'Import earlier progress from this device',async()=>{await call('learning',{changes:legacy,seed:true});localStorage.setItem(learner+'imported','1');location.reload();});
+ }
  const saved=panel('From your games',aside);
  const a=await profile();
  if(!a.name){link(saved,'Sign in for personal drills','/?tab=profile');return;}
@@ -591,3 +641,27 @@ if(!selectedTab)setInterval(()=>{if(game?.expected&&!game.direct&&game.phase==='
 
 
 call('profile').then(a=>{if(a.visibility?.presence){const ping=()=>{if(!document.hidden)call('heartbeat').catch(()=>{});};ping();setInterval(ping,60000);}}).catch(()=>{});
+
+function translateNav(){
+ const language=localStorage.getItem('navLanguage');
+ const words=({Deutsch:['Spielen','Aufgaben','Lernen','Analyse','Vereine','Konto'],Français:['Jouer','Problèmes','Apprendre','Analyse','Clubs','Compte'],Español:['Jugar','Problemas','Aprender','Análisis','Clubes','Cuenta']})[language]||['Play','Puzzles','Learn','Game review','Clubs','Account'];
+ ['#homeButton','[data-nav=puzzles]','[data-nav=learn]','[data-nav=review]','[data-nav=clubs]','[data-nav=profile]'].forEach((selector,i)=>{
+  const label=document.querySelector(selector+' span');if(label)label.textContent=words[i];
+ });
+}
+translateNav();
+function hillBoard(){
+ show('King of the Hill');link(hub,'‹ Learn','/?tab=learn');
+ const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel('Pass and play',wrap);
+ elem('p','Win by checkmate or by moving your king safely to d4, e4, d5 or e5. Standard stalemate and repetition draws apply.',right);
+ const msg=elem('strong','White to move',right);msg.role='status';
+ const c=new Chess(),center=['d4','e4','d5','e5'];let over=false;
+ const paint=mini(left,c,m=>{
+  if(over)return;c.move(m);
+  const won=m.piece==='k'&&center.includes(m.to)||c.in_checkmate();
+  over=won||c.in_stalemate()||c.in_threefold_repetition()||Number(c.fen().split(' ')[4])>=100;
+  msg.textContent=won?(m.color==='w'?'White':'Black')+' wins'+(c.in_checkmate()?' by checkmate':' on the hill'):over?'Draw':(c.turn()==='w'?'White':'Black')+' to move';
+  paint();
+ });
+ btn(right,'New game',hillBoard);
+}

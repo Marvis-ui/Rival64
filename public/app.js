@@ -213,3 +213,21 @@ document.addEventListener('keydown',e=>{
  if(next!==undefined){e.preventDefault();squares[next]?.focus();}
 });
 
+
+let liveEvents=null,liveRoom='',wakePending=false;
+function syncEvents(){
+ const room=!document.hidden&&game?.phase==='playing'&&game.color?id:'';
+ if(room===liveRoom)return;
+ liveEvents?.close();liveEvents=null;liveRoom=room;
+ if(!room||!window.EventSource)return;
+ liveEvents=new EventSource('/api/rooms/'+encodeURIComponent(room)+'?events=1');
+ liveEvents.onmessage=()=>{wakePending=true;wakeRoom();};
+}
+function wakeRoom(){
+ if(!wakePending||!liveRoom)return;
+ if(loading||changing){setTimeout(wakeRoom,30);return;}
+ wakePending=false;refresh();
+}
+document.addEventListener('visibilitychange',syncEvents);
+addEventListener('pagehide',()=>{liveEvents?.close();liveRoom='';});
+setInterval(syncEvents,800);

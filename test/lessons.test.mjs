@@ -17,7 +17,7 @@ test('both colors can finish every opening and continue from the final position'
   let play,board,buttons=[],continued;
   const node=()=>({style:{},replaceChildren(){},prepend(){},querySelectorAll:()=>[]});
   const ctx={Chess,show(){},hub:{},link(){},elem:node,panel:node,select:node,actions:node,
-   localStorage:{getItem(){},setItem(){}},setTimeout:fn=>fn(),
+   window:{},learned(){},saveLearning(){},localStorage:{getItem(){},setItem(){}},setTimeout:fn=>fn(),
    mini:(el,c,cb)=>{board=c;play=cb;return ()=>{};},
    btn:(el,title,fn)=>buttons.push([title,fn]),coachBoard:c=>continued=c.fen()};
   vm.runInNewContext(source.slice(source.indexOf('const courses='),source.indexOf('function coachBoard'))+';study('+i+',"'+side+'","guide")',ctx);

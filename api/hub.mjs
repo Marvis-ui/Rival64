@@ -63,9 +63,9 @@ export default wrapper(async(req,res,b)=>{
    return {};
   }
   if(!me.username)fail('Choose a username first.');
-  const settings={listed:!!b.listed,presence:!!b.presence,alerts:!!b.alerts};
+  const settings={broadcast:!!b.broadcast,listed:!!b.listed,presence:!!b.presence,alerts:!!b.alerts};
   await change('visibility/'+name,()=>settings);
-  await change('directory/players',d=>{d??={};if(settings.listed)d[name]={username:me.username};else delete d[name];return d;});
+  await change('directory/players',d=>{d??={};if(settings.listed)d[name]={username:me.username,broadcast:settings.broadcast};else delete d[name];return d;});
   return settings;
  }
  if(['edit-profile','preferences','player','friends','friend','challenge','invites'].includes(action)){
@@ -157,6 +157,34 @@ export default wrapper(async(req,res,b)=>{
  if(action==='google-login')return googleLogin(req,res,b,name);
  if(action==='profile')return {...await profile(name),visibility:name?(await read('visibility/'+name))?.value||{}:{},googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
+ if(action==='standings'){
+  const ladder=(await read('competition/ratings'))?.value||{},players=ladder.players||{},weekly=ladder.week?.id===Math.floor((Date.now()+259200000)/604800000)?ladder.week.points:{};
+  const listed=(await read('directory/players'))?.value||{};
+  return {players:Object.entries(players).filter(([id])=>Object.hasOwn(listed,id)).map(([id,r])=>({username:listed[id].username,bullet:r.bullet,blitz:r.blitz,rapid:r.rapid,weekly:weekly[id]??null}))};
+ }
+ if(action==='watch'){
+  const listed=(await read('directory/players'))?.value||{};
+  const ids=(await read('competition/live'))?.value||[];
+  const games=await Promise.all(ids.slice(0,20).map(async ({id})=>{
+   const g=(await read(roomKey(id)))?.value;
+   if(!g?.rated||!g.queue||g.phase!=='playing'||!listed[g.names.w]?.broadcast||!listed[g.names.b]?.broadcast||Date.now()-g.since>=g.clocks[g.turn]||g.moves.length<2&&Date.now()-g.since>=10000)return null;
+   return {id,w:listed[g.names.w].username,b:listed[g.names.b].username,ply:g.moves.length};
+  }));
+  return {games:games.filter(Boolean)};
+ }
+ if(action==='learning'){
+  if(!name)fail('Sign in first.',401);
+  const state=await change('learning/'+name,old=>{
+   const data=old||{};let dirty=false;
+   for(const [k,v] of Object.entries(b.changes||{})){
+    if(!/^(learn|repertoire):[0-9]{1,3}[wb]$/.test(k)||!['complete','mastered','1','removed'].includes(v))continue;
+    if(b.seed&&Object.hasOwn(data,k)||data[k]==='mastered'&&v==='complete')continue;
+    if(data[k]!==v){data[k]=v;dirty=true;}
+   }
+   if(dirty)return data;
+  });
+  return {values:state||{}};
+ }
  if(action==='cases'||action==='case-update'){
   if(!name)fail('Sign in first.',401);
   const staff=(process.env.RIVAL64_MODERATORS||'').split(',').map(x=>x.trim()).includes(name);
@@ -169,14 +197,14 @@ export default wrapper(async(req,res,b)=>{
    if(b.status==='Appealed'){
     if(![item.from,item.subject].includes(name)||!['Dismissed','Upheld'].includes(item.status)||item.appealed)fail('Appeal unavailable.',403);
     item.appealed=true;
-   }else if(!staff||[item.from,item.subject].includes(name)||!['Dismissed','Upheld'].includes(b.status)||!['Open','Appealed'].includes(item.status))fail('Review unavailable.',403);
+   }else if(!staff||item.history?.some(step=>step.by===name)||[item.from,item.subject].includes(name)||!['Dismissed','Upheld'].includes(b.status)||!['Open','Appealed'].includes(item.status))fail('Review unavailable.',403);
    item.status=b.status;item.message=message;
    (item.history??=[]).push({by:name,status:b.status,message,time:Date.now()});return rows;
   });
   const rows=(await read(key))?.value||[];
   return {staff,items:rows.filter(x=>staff||x.from===name||x.subject===name&&x.status!=='Open').map(x=>({
    id:x.id,room:x.room,reason:x.reason,status:x.status,message:x.message,
-   review:staff&&![x.from,x.subject].includes(name)&&['Open','Appealed'].includes(x.status),
+   review:staff&&!x.history?.some(step=>step.by===name)&&![x.from,x.subject].includes(name)&&['Open','Appealed'].includes(x.status),
    appeal:[x.from,x.subject].includes(name)&&!x.appealed&&['Dismissed','Upheld'].includes(x.status),
    ...(staff?{subject:x.subject,history:x.history}: {})
   }))};

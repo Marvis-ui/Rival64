@@ -1,37 +1,22 @@
 # Rival64 product backlog
 
-## Faster play
-- Test queued moves during prolonged mobile network outages. Same-tab reload was verified with two local browser sessions.
-- Test clock drift and input latency under slow mobile connections. Replace polling with push updates for bullet.
-- Test keyboard navigation with screen readers.
-
-- Test rapid taps during online move acknowledgements on physical phones.
-
-## Training
-- Expand opening branches, verify endgames with tablebases and sync repertoire and lesson progress across devices.
-- Calibrate grades by strength and validate sacrifice detection against annotated games.
-- Compare paired opening lab games at their first major evaluation swing.
-- Measure seven-day recall with changed move orders, time to solve and recurring opening errors.
-
-## Community
-- Platform-wide spectator directory. Verify tournament board refresh with multiple live games.
-- Add series-wide standings and scheduled reminders for weekly editions.
-- Assign trusted reviewers with RIVAL64_MODERATORS (comma-separated internal account names). Migrate historical reports, add enforcement and independent appeal review, extend blocking and notifications.
-
-## Cross-device checks
-- Verify Google sign-in and touch on physical Android devices.
-- Audit announcements and contrast throughout the app.
-
-## Priorities for competing with Chess.com
-1. Measure tap-to-highlight and opponent-move delivery at the 95th percentile on real phones.
-2. Keep unlimited review free. Explain threats and show a playable refutation for each mistake.
-3. Turn repeated opening errors into weekly personal drills and track recall.
-4. Show queue estimates, reconnect quality and transparent fair-play outcomes.
-5. Add live club broadcasts with commentary, season rankings and scheduled invites.
-6. Offer portable annotated PGN exports and accessible guided lessons.
-
 See [completed changes](CHANGELOG.md).
 
-## Mobile release
-- Build and test SwiftUI on macOS, configure Apple signing and distribute via TestFlight. Replace browser gameplay with native boards on both platforms. Test account continuity and accessibility.
-- Extend opening lessons into branching explanations and track repeated errors across games.
+## Play and reliability
+- Move from same-instance notifications plus polling to shared push across regions. Measure clock drift, tap latency, packet loss, reconnect and prolonged outages on physical phones.
+- Verify production broadcasts, reconnect and tournament refresh with independent devices. Add queue estimates and network quality.
+- Expand King of the Hill to online play. Add Chess960 with castling tests.
+
+## Fair play and community
+- Configure two trusted independent reviewers using RIVAL64_MODERATORS. Migrate historical reports, audit restrictions across rematches and pending queues, extend blocking and explain decisions.
+- Expand weekly points into divisions, promotions and rewards. Add friend activity, notification preferences, reminders, series standings, broadcast commentary and custom tournament branding.
+- Expand the live directory beyond the latest opted-in rated games.
+
+## Coaching
+- Calibrate grades and sacrifice detection against annotated games. Teach playable refutations and compare opening branches.
+- Track recurring mistakes across games, seven-day recall and long-term achievements. Add personalized weekly recommendations, opponent preparation, style imitation and shared lesson collections.
+- Verify endgames with tablebases. Expand spoken coaching beyond device text-to-speech.
+
+## Accessibility and mobile
+- Translate remaining screens, audit contrast and test keyboard navigation with screen readers.
+- Build native gameplay on Android and iOS. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.

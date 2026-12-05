@@ -1,5 +1,12 @@
 # Rival64 changes
 
+## Competition, coaching and sync
+- Same-instance room change notifications with polling fallback. Public rated standings and weekly points for listed accounts. Both players must enable broadcasting for directory inclusion.
+- New upheld fair-play cases pause new rated searches for 24 hours. Appeals require a different reviewer.
+- Sync new lesson results and repertoire for signed-in accounts. Earlier local progress can be imported from Learn.
+- Annotated PGN downloads, spoken reviews and lessons on supported browsers, repeated mistake drills within a game, recent streaks and weekly comparisons.
+- Club event feed, local King of the Hill and navigation labels in English, German, French and Spanish.
+
 ## Interactive Learn library
 - Eight guided openings with six or seven turns per side, recall challenges and continuation against the coach.
 - Three endgame exercises, dedicated classroom setup and direct practice of saved positions. Switch between matching opening lines and save a repertoire by color. Completion and repertoire stay on this device.
