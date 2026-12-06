@@ -1,5 +1,9 @@
 # Rival64 changes
 
+## Match reliability
+- Display recent server round-trip time. Check active restrictions when pairing queued players and requesting rated rematches.
+- [Android debug and iOS simulator build artifacts](https://github.com/Marvis-ui/Rival64/actions/runs/47619140899). Neither is a store release.
+
 ## Native friend matches
 - Android and iOS source supports five-minute guest invitations, server-confirmed moves, restored seats and offline move history. Hardware validation and signed distribution remain pending.
 - Additional German, French and Spanish controls for coaching, account settings and puzzles.

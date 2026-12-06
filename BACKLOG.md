@@ -3,7 +3,7 @@
 See [completed changes](CHANGELOG.md).
 
 ## Play and reliability
-- Replace shared storage revision checks with a dedicated cross-region message broker. Measure clock drift, tap latency, packet loss, reconnect and prolonged outages on physical phones.
+- Measure the new server round-trip indicator under mobile network loss. Replace shared storage revision checks with a dedicated cross-region message broker. Measure clock drift, tap latency, packet loss, reconnect and prolonged outages on physical phones.
 - Verify production broadcasts, reconnect and tournament refresh with independent devices. Add queue estimates and network quality.
 - Expand King of the Hill to online play. Add Chess960 with castling tests.
 
@@ -19,4 +19,4 @@ See [completed changes](CHANGELOG.md).
 
 ## Accessibility and mobile
 - Translate remaining screens, coaching explanations and dynamic messages, audit contrast and test keyboard navigation with screen readers.
-- Verify Android and iOS builds on devices, test restoration and native friend matches, then add signed-in matchmaking and ratings. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.
+- Android debug and iOS simulator builds compiled in Actions. Verify on physical devices, test restoration and native friend matches, then add signed-in matchmaking and ratings. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.

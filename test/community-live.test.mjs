@@ -59,6 +59,7 @@ test('sync isolation, private standings, independent appeals and live notificati
  const decide=(who,status)=>act(who,'case-update',{id:item.id,status,message:'Review notes'});
  assert.equal((await decide(m,'Upheld')).code,200);
  assert.equal((await invoke(game,{minutes:3,increment:0,queue:true,rated:true},b)).code,403);
+ assert.equal((await invoke(game,{},a,{route:id+'/rematch'})).code,403);
  assert.equal((await decide(b,'Appealed')).code,200);
  assert.equal((await decide(m,'Dismissed')).code,403);
  assert.equal((await decide(n,'Dismissed')).code,200);
