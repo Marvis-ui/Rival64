@@ -19,4 +19,4 @@ See [completed changes](CHANGELOG.md).
 
 ## Accessibility and mobile
 - Translate remaining screens, coaching explanations and dynamic messages, audit contrast and test keyboard navigation with screen readers.
-- Build and verify both offline native projects, preserve games on rotation and add native online gameplay. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.
+- Verify Android and iOS builds on devices, test restoration and native friend matches, then add signed-in matchmaking and ratings. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.

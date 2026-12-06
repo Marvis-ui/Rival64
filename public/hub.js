@@ -741,8 +741,29 @@ Create account|Konto erstellen|Créer un compte|Crear cuenta
 Edit profile|Profil bearbeiten|Modifier le profil|Editar perfil
 Save|Speichern|Enregistrer|Guardar
 Cancel|Abbrechen|Annuler|Cancelar
+New game as Black|Neue Partie als Schwarz|Nouvelle partie avec les noirs|Nueva partida con negras
+New game as White|Neue Partie als Weiß|Nouvelle partie avec les blancs|Nueva partida con blancas
+Play the other side|Andere Seite spielen|Changer de camp|Cambiar de lado
+Continue against coach|Gegen Trainer weiterspielen|Continuer contre le coach|Continuar contra el entrenador
+Save to repertoire|Zum Repertoire hinzufügen|Ajouter au répertoire|Añadir al repertorio
+Remove from repertoire|Aus Repertoire entfernen|Retirer du répertoire|Quitar del repertorio
+Read lesson aloud|Lektion vorlesen|Lire la leçon|Leer lección en voz alta
+Read explanation|Erklärung vorlesen|Lire l’explication|Leer explicación
+Save to my puzzles|Als Aufgabe speichern|Ajouter à mes problèmes|Guardar en mis problemas
+Reveal answer|Lösung zeigen|Afficher la solution|Mostrar solución
+White to move|Weiß am Zug|Aux blancs de jouer|Juegan blancas
+Black to move|Schwarz am Zug|Aux noirs de jouer|Juegan negras
+Find the best move|Finde den besten Zug|Trouve le meilleur coup|Encuentra la mejor jugada
+Play a friend|Gegen Freunde spielen|Jouer avec un ami|Jugar con un amigo
+Position classroom|Trainingsraum|Salle de cours|Aula de posiciones
+Start Survival Run|Überleben starten|Commencer la survie|Iniciar supervivencia
+Game history|Partieverlauf|Historique des parties|Historial de partidas
+Reports and appeals|Meldungen und Einsprüche|Signalements et recours|Informes y apelaciones
+Refresh live games|Live-Partien aktualisieren|Actualiser les parties|Actualizar partidas
+Create classroom invite|Einladung erstellen|Créer une invitation|Crear invitación
+Save social settings|Einstellungen speichern|Enregistrer les préférences|Guardar preferencias
 ↓ Download app|↓ App herunterladen|↓ Télécharger|↓ Descargar app`.split('\n').map(line=>{const words=line.split('|');return [words[0],words[index+1]];}));
- const selector='button:not(.sq),h1,h2,h3,summary,.learnHero a,.practiceLink strong,.downloadApp';
+ const selector='button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
  function translate(el){
   if(!el?.matches?.(selector)||el.closest('.rail,[contenteditable]'))return;
   for(const n of el.childNodes)if(n.nodeType===3&&labels.has(n.data.trim())){

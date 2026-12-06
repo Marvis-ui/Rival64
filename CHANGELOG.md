@@ -1,5 +1,9 @@
 # Rival64 changes
 
+## Native friend matches
+- Android and iOS source supports five-minute guest invitations, server-confirmed moves, restored seats and offline move history. Hardware validation and signed distribution remain pending.
+- Additional German, French and Spanish controls for coaching, account settings and puzzles.
+
 ## Shared updates, practice opponents and mobile source
 - Event streams watch the shared room version and notify clients when another instance writes a move. Browser polling remains as fallback.
 - Practice against a move-frequency model from recent signed-in online games. Puzzle statistics recommend a focus once a theme has three attempts.

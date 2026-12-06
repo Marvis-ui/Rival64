@@ -28,3 +28,14 @@ test('style practice follows a previously played reply in a familiar position',(
  const samples=[{fen:c.fen().split(' ').slice(0,4).join(' '),san:'c5',piece:'p',capture:false,check:false}];
  assert.equal(ctx.styleMove(c,samples).san,'c5');
 });
+
+test('native online seats submit legal moves, wait for confirmation and restore offline history',()=>{
+ const {tap}=board();
+ const room={id:'r',phase:'playing',color:'w',turn:'w',moves:[],clocks:{w:300000,b:300000}};
+ tap({room});tap(52);const result=tap(36);
+ assert.equal(result.submit.from,'e2');assert.equal(result.submit.to,'e4');assert.equal(result.submit.ply,0);
+ assert.deepEqual(result.history,[]);
+ room.moves=['e4'];room.turn='b';assert.deepEqual(tap({room}).history,['e4']);
+ tap(12);assert.equal(tap(28).submit,null);
+ assert.deepEqual(tap({restore:['d4','d5']}).history,['d4','d5']);
+});
