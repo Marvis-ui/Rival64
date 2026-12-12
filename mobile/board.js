@@ -32,8 +32,11 @@ function nativeMove(action){
  const targets=selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[];
  const side=game.turn()==='w'?'White':'Black';
  const clock=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0');
- const label=room?(room.result||(room.phase==='waiting'?'Waiting for friend':room.color===room.turn?'Your move':'Opponent to move'))+' · White '+clock(room.clocks.w)+' · Black '+clock(room.clocks.b):null;
- return JSON.stringify({submit,history:game.history(),status:label?label:game.in_checkmate()?(side==='White'?'Black':'White')+' wins by checkmate':game.game_over()?'Draw':side+' to move'+(game.in_check()?' · Check':''),promotion:!!pending,
+ const label=room?(room.result||(room.phase==='waiting'?(room.queue?'Finding opponent':'Waiting for friend'):room.color===room.turn?'Your move':'Opponent to move'))+' · White '+clock(room.clocks.w)+' · Black '+clock(room.clocks.b):null;
+ const delta=room?.rating?.delta;
+ const points=Number.isFinite(delta)?delta*(room.color==='w'?1:-1):null;
+ const change=points===null?'':' · '+(points>0?'+':'')+points+' rating';
+ return JSON.stringify({submit,history:game.history(),status:label?label+change:game.in_checkmate()?(side==='White'?'Black':'White')+' wins by checkmate':game.game_over()?'Draw':side+' to move'+(game.in_check()?' · Check':''),promotion:!!pending,
  cells:Array.from({length:64},(_,i)=>{const s=square(flipped?63-i:i),p=game.get(s);
  return {square:s,piece:p?(p.color==='w'?'♙♘♗♖♕♔':'♟♞♝♜♛♚')['pnbrqk'.indexOf(p.type)]:'',active:s===selected,target:targets.includes(s)};})});
 }

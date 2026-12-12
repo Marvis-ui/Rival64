@@ -39,3 +39,11 @@ test('native online seats submit legal moves, wait for confirmation and restore 
  tap(12);assert.equal(tap(28).submit,null);
  assert.deepEqual(tap({restore:['d4','d5']}).history,['d4','d5']);
 });
+
+test('native matchmaking distinguishes searches and shows the signed rating change',()=>{
+ const {tap}=board();
+ const room={id:'match',phase:'waiting',queue:true,color:'b',turn:'w',moves:[],clocks:{w:300000,b:300000}};
+ assert.match(tap({room}).status,/Finding opponent/);
+ Object.assign(room,{phase:'finished',result:'Black wins by resignation',rating:{delta:-9}});
+ assert.match(tap({room}).status,/\+9 rating/);
+});

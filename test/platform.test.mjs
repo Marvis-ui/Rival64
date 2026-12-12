@@ -1,3 +1,5 @@
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';
@@ -5,7 +7,7 @@ import {change,useLocalStore,read} from '../lib/store.mjs';
 import {auth,profile,user,score} from '../lib/accounts.mjs';
 import {newRoom,roomAction} from '../lib/rooms.mjs';
 import {clubs} from '../lib/clubs.mjs';
-useLocalStore(mkdtempSync('/tmp/rival64-test-'));
+useLocalStore(mkdtempSync(join(tmpdir(),'rival64-test-')));
 test('accounts, two-player rated game, scoring once and reconnect',async()=>{
  const tokens={};for(const name of ['testwhite','testblack']){
   const r={setHeader:(k,v)=>tokens[name]=v.split(';')[0]};const created=await auth('register',{name},r);await auth('login',{name,code:created.code},r);assert.equal(await user({headers:{cookie:tokens[name]}}),name);
