@@ -1,4 +1,10 @@
 # Rival64 changes
+
+## Online Chess960 and training
+- Added casual Chess960 queues, friend links, server-validated castling, variant replay and rematches. Removed the live directory limit of 200 games. Recheck restrictions when pairing and before creating online tournament rounds.
+- Added shareable custom move sequences and fixed the Learn collection route. Added weekly game summaries, transposition detection, more style samples, optional Lichess endgame checks and extra translations.
+- Native clients support Rival64 key login, Blitz ratings and five-minute matchmaking. [Android debug and iOS simulator builds passed](https://github.com/Marvis-ui/Rival64/actions/runs/48968473119). Store signing and physical-device tests remain open.
+
 ## Variants, training and community
 - Play casual King of the Hill online or by invitation. Try local Chess960 in Learn. Added castling tests and checks for all 960 layouts.
 - Added recent queue wait estimates, connection quality, optional Redis notifications with room fallback, and block checks for queues, invitations and rematches.

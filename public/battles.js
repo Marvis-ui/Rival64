@@ -126,6 +126,25 @@ function study(index,side,mode,start=0){
    save.textContent=learned(pin)?'Remove from repertoire':'Save to repertoire';
   });
  }
+ if(fen){
+  const verification=elem('p',null,right);verification.role='status';
+  left.addEventListener?.('click',()=>verification.textContent='');
+  btn(right,'Check with Lichess tablebase',async()=>{
+   const snapshot=c.fen();
+   if(c.game_over()){verification.textContent=c.in_checkmate()?'Checkmate':'Draw';return;}
+   if(snapshot.split(' ')[0].replace(/[^a-z]/gi,'').length>7){verification.textContent='Tablebases cover up to seven pieces.';return;}
+   clean=false;
+   verification.textContent='Checking this position…';
+   try{
+    const response=await fetch('https://tablebase.lichess.ovh/standard?fen='+encodeURIComponent(snapshot),{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(snapshot!==c.fen()){verification.textContent='Position changed. Check again.';return;}
+    if(!result.category||result.category==='unknown'||!result.moves?.[0]?.san)throw Error();
+    verification.textContent='Side to move · '+result.category+' · Best move '+result.moves[0].san+' · Lichess tablebase';
+   }catch{verification.textContent='Tablebase unavailable. This position is unverified.';}
+  });
+ }
  const bar=elem('progress',null,right);bar.max=moves.length;bar.style.width='100%';
  const count=elem('small','',right,'lessonCount'),prompt=elem('h3','',right),why=elem('p','',right),feedback=elem('p','',right),tools=actions(right),log=elem('ol',null,right,'lessonLog');
  prompt.role='status';feedback.role='status';

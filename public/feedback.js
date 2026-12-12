@@ -99,7 +99,8 @@ function moveCue(san){
 function resultInfo(position,serverResult,color){
   if(serverResult==='Game aborted')return {title:'Game aborted',reason:'Game aborted',score:'Unrated result',detail:'The first move was not played within ten seconds. No rating change.'};
   let reason=serverResult||'Draw';
-  if(position.in_checkmate())reason=(position.turn()==='w'?'Black':'White')+' wins by checkmate';
+  if(serverResult?.endsWith('on the hill'))reason=serverResult;
+  else if(position.in_checkmate())reason=(position.turn()==='w'?'Black':'White')+' wins by checkmate';
   else if(position.in_stalemate())reason='Draw by stalemate';
   else if(position.insufficient_material())reason='Draw by insufficient material';
   else if(position.in_threefold_repetition())reason='Draw by threefold repetition';
@@ -122,7 +123,8 @@ function showGameResult(position,result,color,stamp,audible){
       const change=color==='w'?rating.delta:-rating.delta;
       $('resultScore').textContent+=' · '+rating.pool+' '+rating[color]+' ('+(change>=0?'+':'')+change+')';
     }
-    if(result==='Game aborted')$('highlights').replaceChildren();else summarizePosition(position,color,stamp);
+    if(game?.variant==='960')$('highlights').textContent='Chess960 #'+game.seed+' · Replay every move from the starting array.';
+    else if(result==='Game aborted')$('highlights').replaceChildren();else summarizePosition(position,color,stamp);
     if(!$('gameResult').open)$('gameResult').showModal();
     if(audible)chessCue(summary.title==='You lost'?'loss':summary.reason.includes('checkmate')?'mate':summary.reason.startsWith('Draw')?'draw':'finish');
   }

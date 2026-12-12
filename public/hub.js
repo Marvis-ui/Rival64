@@ -266,22 +266,28 @@ function engine(){
  worker.onerror=()=>{clearTimeout(timeout);reject?.(Error('Analysis engine could not start.'));};
  return {evaluate(fen,limit="depth 8"){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go '+limit);});},end:()=>worker.terminate()};
 }
+function review960(g){
+ show('Chess960 replay · #'+g.seed);
+ const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(g.result,wrap);
+ const status=elem('p',null,right);status.role='status';
+ const controls=actions(right),list=actions(right);let ply=g.moves.length;
+ const go=n=>{
+  ply=Math.min(g.moves.length,Math.max(0,n));
+  const {board}=replay960(g.seed,g.moves.slice(0,ply));
+  left.replaceChildren();mini(left,board,null,g.color==='b');
+  status.textContent=ply+' / '+g.moves.length+' · '+(g.moves[ply-1]||'Starting position');
+  [...list.children].forEach((b,i)=>b.setAttribute('aria-current',i===ply-1?'step':'false'));
+ };
+ btn(controls,'Start',()=>go(0));btn(controls,'Previous',()=>go(ply-1));btn(controls,'Next',()=>go(ply+1));btn(controls,'End',()=>go(g.moves.length));
+ g.moves.forEach((m,i)=>btn(list,(i%2?'':(1+i/2)+'. ')+m,()=>go(i+1)));
+ go(ply);
+}
 async function reviewScreen(){
- if(query.has('collection')){
-  show('Shared lessons');link(hub,'‹ Learn','/?tab=learn');
-  const box=panel('Practice list');
-  for(const entry of new Set(query.get('collection').split(',').slice(0,40))){
-   if(!/^\d{1,3}[wb]$/.test(entry))continue;
-   const i=Number(entry.slice(0,-1)),side=entry.slice(-1);
-   if(courses[i])link(box,courses[i][0]+' · '+(side==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+side).className='practiceLink';
-  }
-  if(!box.children[1])elem('p','No recognized lessons in this link.',box);return;
- }
  if(query.has('class'))return classroom(query.get('class'));
  if(query.has('opening'))return openingLab();
  show('Game review');if(query.has('localId')){const g=readLocalArchive().find(g=>g.id===query.get('localId'));if(!g)bad('Game unavailable on this device.');return reviewGame(g.pgn);}if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
  if(query.get('archive')){const r=await call('archived',{id:query.get('archive')});return reviewGame(r.pgn);}
- if(query.get('gameId')){const r=await fetch('/api/rooms/'+encodeURIComponent(query.get('gameId')));const g=await r.json();if(g.phase!=='finished')bad('Review opens after the game finishes.');return reviewGame(gamePgn(g));}
+ if(query.get('gameId')){const r=await fetch('/api/rooms/'+encodeURIComponent(query.get('gameId')));const g=await r.json();if(g.phase!=='finished')bad('Review opens after the game finishes.');if(g.variant==='960')return review960(g);return reviewGame(gamePgn(g));}
  const duel=query.get('duel')==='1';const p=panel(duel?'Set up a position duel':'Import a finished game');if(duel){elem('p','Choose a move from a finished game, then challenge a friend to play that position. The rematch swaps colors.',p);btn(p,'Use a sample game',()=>reviewGame('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d6 9. h3 Nb8 10. d4 Nbd7',18));}const source=input(p,'Chess.com share link or PGN','textarea');
  const fallback=elem('div',null,p);fallback.hidden=true;const player=input(fallback,'One player’s Chess.com username'),month=input(fallback,'Month played');month.type='month';
  btn(p,'Open review',async()=>{let value=source.value.trim();if(/^https?:/.test(value)){const d=await call('import',{url:value,player:player.value,month:month.value});if(d.details){fallback.hidden=false;noticeHub('Add a player and month to locate this game in the public archive.');return;}value=d.pgn;}await reviewGame(value);});
@@ -630,7 +636,42 @@ function saveLearning(k,v){
  if(v==='removed')localStorage.removeItem(learner+k);else localStorage.setItem(learner+k,v);
  if(learner)learningWrites=learningWrites.then(()=>call('learning',{changes:{[k]:v}})).catch(()=>noticeHub('Saved on this device. Account sync failed.'));
 }
+function customStudy(code){
+ if(code.length>720||!/[wb]/.test(code[0])||code[1]!==':')bad('Invalid lesson link.');
+ const side=code[0],line=code.slice(2).split(' '),check=new Chess();
+ if(line.length>60||line.length<(side==='w'?1:2)||line.some(s=>!check.move(s)))bad('Invalid lesson moves.');
+ const moves=check.history(),board=new Chess();
+ show('Custom lesson');link(hub,'‹ Learn','/?tab=learn');
+ const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(side==='w'?'Train White':'Train Black',wrap);
+ const msg=elem('p',null,right);msg.role='status';
+ function advance(){
+  let reply='';
+  if(board.turn()!==side&&board.history().length<moves.length)reply=board.move(moves[board.history().length]).san;
+  msg.textContent=(reply?'Opponent played '+reply+'. ':'')+(board.history().length===moves.length?'Lesson complete':'Find move '+(1+Math.floor(board.history().length/2))+'.');
+ }
+ advance();
+ mini(left,board,m=>{
+  const n=board.history().length;if(n>=moves.length)return;
+  if(m.san!==moves[n]){msg.textContent='Try a different continuation.';return;}
+  board.move(m);advance();
+ },side==='b');
+ btn(right,'Show move',()=>{msg.textContent=moves[board.history().length]||'Lesson complete';});
+ btn(right,'Restart',()=>customStudy(code));
+ btn(right,'Copy lesson link',()=>share(location.origin+'/?tab=learn&lineStudy='+encodeURIComponent(code),right));
+}
 async function learnScreen(){
+ if(query.has('lineStudy'))return customStudy(query.get('lineStudy'));
+ if(query.has('collection')){
+  show('Shared lessons');link(hub,'‹ Learn','/?tab=learn');
+  const box=panel('Practice list');
+  for(const entry of new Set(query.get('collection').split(',').slice(0,40))){
+   if(!/^\d{1,3}[wb]$/.test(entry))continue;
+   const i=Number(entry.slice(0,-1)),side=entry.slice(-1);
+   if(courses[i])link(box,courses[i][0]+' · '+(side==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+side).className='practiceLink';
+  }
+  if(!box.children[1])elem('p','No recognized lessons in this link.',box);return;
+ }
+
  const owner=await profile().catch(()=>null);
  if(owner?.name){
   learner='user:'+owner.name+':';
@@ -678,6 +719,18 @@ async function learnScreen(){
  for(const [name,copy,path] of [['Chess960','Play a shuffled starting position on one device.','960'],['Play your style','Practice against an opponent modeled on your recent signed-in games.','style'],['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
   const a=link(practice,'','/?tab=learn&'+path+'=1');a.className='practiceLink';elem('strong',name+' →',a);elem('p',copy,a);
  }
+ const creator=panel('Create a lesson',main);
+ const lineInput=input(creator,'Moves from the starting position, for example e4 e5 Nf3 Nc6');
+ const trainColor=select(creator,'Train as',['White','Black']);
+ const build=()=>{
+  const moves=lineInput.value.trim().split(/\s+/);
+  const c=new Chess();
+  if(!moves.length||moves.length>60||moves.some(m=>!c.move(m)))bad('Enter up to 60 legal moves in chess notation, without move numbers.');
+  if(trainColor.value==='Black'&&moves.length<2)bad('Include at least one move for Black.');
+  return (trainColor.value==='Black'?'b':'w')+':'+c.history().join(' ');
+ };
+ btn(creator,'Practice line',()=>customStudy(build()));
+ btn(creator,'Copy lesson link',()=>share(location.origin+'/?tab=learn&lineStudy='+encodeURIComponent(build()),creator));
  const repertoire=panel('My repertoire',aside);let pins=0;
  for(const [i,[name]] of courses.entries())for(const color of ['w','b']){
   if(!learned('repertoire:'+i+color))continue;
@@ -695,9 +748,21 @@ async function learnScreen(){
  const saved=panel('From your games',aside);
  const a=await profile();
  if(!a.name){link(saved,'Sign in for personal drills','/?tab=profile');return;}
+ const weekly=panel('Last seven days',main);
+ call('weekly-insights').then(r=>{
+  if(!r.games){elem('p','Finish a standard online game to start your report.',weekly);return;}
+  elem('p',r.wins+' wins · '+r.draws+' draws · '+r.losses+' losses · Latest 24 game records',weekly);
+  const tips=[];
+  if(r.timeouts)tips.push('You lost on time in '+r.timeouts+' games. Practice with an increment this week.');
+  if(r.earlyQueen>=2)tips.push('You moved your queen in the first five turns in '+r.earlyQueen+' games. Try developing both knights before moving it unless a tactic calls for it.');
+  if(r.uncastled>=2)tips.push('You were still uncastled after move 12 in '+r.uncastled+' of '+r.long+' longer games. Look for an earlier chance to protect your king.');
+  if(!tips.length)tips.push('Review your closest game and save one missed reply for a seven-day recall test.');
+  for(const tip of tips)elem('p',tip,weekly);
+  if(r.transpositions.length)elem('p','Same opening position, different move orders · '+r.transpositions.join(' / '),weekly);
+ }).catch(()=>elem('p','Weekly report unavailable. Reload to retry.',weekly));
  const prep=panel('Prepare for an opponent',main);
  const opponent=input(prep,'Username from a recent game');
- elem('p','Rehearse their moves from your last 16 game records. Unfamiliar positions use their piece and capture preferences.',prep);
+ elem('p','Rehearse their moves from your last 32 game records. Unfamiliar positions use their piece and capture preferences.',prep);
  btn(prep,'Practice against their style',async()=>{
   if(!opponent.value.trim())bad('Enter an opponent.');
   const {samples}=await call('style',{opponent:opponent.value.trim()});
@@ -778,7 +843,18 @@ function hillBoard(){
 (function localize(){
  const index=['Deutsch','Français','Español'].indexOf(localStorage.getItem('navLanguage'));
  if(index<0)return;
- const labels=new Map(`Game type|Spielvariante|Variante|Variante
+ const labels=new Map(`Create a lesson|Lektion erstellen|Créer une leçon|Crear lección
+Custom lesson|Eigene Lektion|Leçon personnalisée|Lección personalizada
+Practice line|Variante üben|Travailler la variante|Practicar línea
+Copy lesson link|Lektionslink kopieren|Copier le lien du cours|Copiar enlace de la lección
+Check with Lichess tablebase|Mit Lichess prüfen|Vérifier sur Lichess|Verificar con Lichess
+Last seven days|Letzte sieben Tage|Sept derniers jours|Últimos siete días
+Prepare for an opponent|Auf einen Gegner vorbereiten|Préparer un adversaire|Preparar un rival
+Practice against their style|Gegen diesen Stil üben|Affronter ce style|Practicar contra su estilo
+Try a different continuation.|Versuche eine andere Fortsetzung.|Essaie une autre suite.|Prueba otra continuación.
+Train White|Weiß trainieren|Jouer les blancs|Jugar con blancas
+Train Black|Schwarz trainieren|Jouer les noirs|Jugar con negras
+Game type|Spielvariante|Variante|Variante
 Play the refutation|Widerlegung spielen|Jouer la réfutation|Jugar la refutación
 Show reply|Antwort zeigen|Voir la réponse|Ver respuesta
 Save missed moves|Verpasste Züge speichern|Enregistrer les coups manqués|Guardar jugadas omitidas
@@ -868,7 +944,7 @@ Refresh live games|Live-Partien aktualisieren|Actualiser les parties|Actualizar 
 Create classroom invite|Einladung erstellen|Créer une invitation|Crear invitación
 Save social settings|Einstellungen speichern|Enregistrer les préférences|Guardar preferencias
 ↓ Download app|↓ App herunterladen|↓ Télécharger|↓ Descargar app`.split('\n').map(line=>{const words=line.split('|');return [words[0],words[index+1]];}));
- const selector='label,button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
+ const selector='[role="status"],label,button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
  function translate(el){
   if(!el?.matches?.(selector)||el.closest('.rail,[contenteditable]'))return;
   for(const n of el.childNodes)if(n.nodeType===3&&labels.has(n.data.trim())){

@@ -125,12 +125,12 @@ function bookPosition(fen){
  return knownOpenings.has(key(fen));
 }
 async function verifyOffer(worker,board,move,score){
- if(score< -30||score>=500||points[move.piece]<3)return false;
+ if(score< -30||score>=500||points[move.piece]<3||move.promotion)return false;
  const captures=board.moves({verbose:true}).filter(r=>r.to===move.to&&r.captured&&points[r.captured]-(points[move.captured]||0)>=3);
  if(!captures.length)return false;
  for(const take of captures){
   const c=new Chess(board.fen());c.move(take);
-  if(c.game_over()||c.moves({verbose:true}).some(m=>m.to===take.to&&points[m.captured]>=points[take.captured]))return false;
+  if(c.game_over()||c.moves({verbose:true}).some(m=>m.to===take.to&&points[m.captured]+(points[move.captured]||0)>=points[take.captured]))return false;
   const reply=await worker.evaluate(c.fen(),'depth 11');
   if(reply.score< -30||expectedScore(score)-expectedScore(reply.score)>.06)return false;
  }
@@ -151,7 +151,7 @@ function gradeMove(board,move,best,loss,book,score,previous){
 }
 function evalText(value){return Math.abs(value)>=9900?(value>0?'White mates':'Black mates'):(value>0?'+':'')+(value/100).toFixed(2);}
 async function analyzeLine(data,progress){
- const key='r64-analysis-4:'+JSON.stringify(data);
+ const key='r64-analysis-5:'+JSON.stringify(data);
  try{const cached=JSON.parse(sessionStorage.getItem(key));if(cached?.length===data.moves.length){cached.forEach(progress);return cached;}}catch{}
  const board=new Chess(data.fen),worker=engine(),rows=[];
  try{

@@ -169,12 +169,37 @@ export default wrapper(async(req,res,b)=>{
  if(action==='google-login')return googleLogin(req,res,b,name);
  if(action==='profile')return {...await profile(name),visibility:name?(await read('visibility/'+name))?.value||{}:{},googleClientId:googleClient()};
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
+ if(action==='weekly-insights'){
+  if(!name)fail('Sign in for your weekly report.',401);
+  const games=(await profile(name)).games||[],cutoff=Date.now()-604800000;
+  const report={games:0,wins:0,losses:0,timeouts:0,earlyQueen:0,uncastled:0,long:0,draws:0};
+  const common=new Map();
+  for(const g of await Promise.all(games.slice(0,24).map(async id=>(await read(roomKey(id)))?.value))){
+   if(!g||g.variant||g.startFen||g.phase!=='finished'||!(g.finishedAt>=cutoff)||!g.moves.length||g.result==='Game aborted')continue;
+   const side=g.names.w===name?'White':g.names.b===name?'Black':null;if(!side)continue;
+   report.games++;
+   if(g.result.startsWith(side))report.wins++;else if(g.result.startsWith('Draw'))report.draws++;
+   else{report.losses++;if(g.result.includes('on time'))report.timeouts++;}
+   const own=g.moves.filter((_,i)=>i%2===(side==='White'?0:1));
+   if(own.slice(0,5).some(m=>m[0]==='Q'))report.earlyQueen++;
+   if(own.length>=12){report.long++;if(!own.slice(0,12).some(m=>m.startsWith('O-O')))report.uncastled++;}
+   const c=new Chess();
+   for(const san of g.moves.slice(0,12)){
+    if(!c.move(san))break;
+    const key=c.fen().split(' ').slice(0,4).join(' ');
+    const entry=common.get(key)||{lines:new Set(),count:0};
+    entry.lines.add(c.history().join(' '));entry.count++;common.set(key,entry);
+   }
+  }
+  const recurring=[...common.values()].filter(x=>x.lines.size>1).sort((a,b)=>b.count-a.count)[0];
+  return {...report,transpositions:recurring?[...recurring.lines].slice(0,2):[]};
+ }
  if(action==='style'){
   if(!name)fail('Sign in to train against your style.',401);
   const opponent=b.opponent?await findPlayer(b.opponent):null;
   if(opponent&&(await read('friends/'+[name,opponent].sort().join('-')))?.value?.blocked)fail('Opponent unavailable.',403);
   const ids=(await profile(name)).games||[];
-  const rows=await Promise.all(ids.slice(0,16).map(async id=>(await read(roomKey(id)))?.value));
+  const rows=await Promise.all(ids.slice(0,32).map(async id=>(await read(roomKey(id)))?.value));
   const samples=[];
   for(const g of rows){
    if(!g||g.phase!=='finished'||!g.moves?.length||g.startFen)continue;
@@ -199,11 +224,11 @@ export default wrapper(async(req,res,b)=>{
  if(action==='watch'){
   const listed=(await read('directory/players'))?.value||{};
   const ids=(await read('competition/live'))?.value||[];
-  const offset=Math.min(200,Math.max(0,Math.floor(Number(b.offset)||0)));
+  const offset=Math.max(0,Math.floor(Number(b.offset)||0));
   const games=await Promise.all(ids.slice(offset,offset+20).map(async ({id})=>{
    const g=(await read(roomKey(id)))?.value;
    if(!g?.queue||(!g.rated&&(!listed[g.names.w]?.casual||!listed[g.names.b]?.casual))||g.phase!=='playing'||!listed[g.names.w]?.broadcast||!listed[g.names.b]?.broadcast||Date.now()-g.since>=g.clocks[g.turn]||g.moves.length<2&&Date.now()-g.since>=10000)return null;
-   return {id,mode:g.variant==='hill'?'King of the Hill':g.rated?'Rated':'Casual',w:listed[g.names.w].username,b:listed[g.names.b].username,ply:g.moves.length};
+   return {id,mode:g.variant==='960'?'Chess960':g.variant==='hill'?'King of the Hill':g.rated?'Rated':'Casual',w:listed[g.names.w].username,b:listed[g.names.b].username,ply:g.moves.length};
   }));
   return {games:games.filter(Boolean),next:offset+20<ids.length?offset+20:null};
  }
@@ -286,7 +311,7 @@ export default wrapper(async(req,res,b)=>{
  }
  if(action==='practice'){
   if(!name)fail('Sign in to save personal puzzles.',401);const c=new Chess();if(!c.load(b.fen)||!c.move(b.san))fail('Invalid training position.');
-  await change('users/'+name,a=>{a.practice??=[];if(a.practice.some(p=>p.fen===b.fen))return;a.practice.unshift({fen:b.fen,san:b.san,saved:Date.now(),source:/^[a-f0-9]{64}$/.test(b.source||'')?b.source:null});return a;});return {};
+  await change('users/'+name,a=>{a.practice??=[];if(a.practice.some(p=>p.fen.split(' ').slice(0,4).join(' ')===b.fen.split(' ').slice(0,4).join(' ')))return;a.practice.unshift({fen:b.fen,san:b.san,saved:Date.now(),source:/^[a-f0-9]{64}$/.test(b.source||'')?b.source:null});return a;});return {};
  }
  if(action==='archive'){
   if(!name)fail('Sign in to archive a game.',401);const c=parse(b.pgn),id=uuid();await change('archive/'+id,()=>({pgn:c.pgn(),name,title:String(b.title||'Imported game').slice(0,64)}));await remember(name,'imported',id);return {id};

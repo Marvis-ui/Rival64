@@ -120,3 +120,54 @@ test('casual broadcasts require both opt-ins and listing, including older pages'
  await b('visibility',opt);
  assert.equal((await a('watch',{offset:20})).data.games[0].id,id);
 });
+
+test('Chess960 server handles both castles, full replay, queue isolation and rematch',async()=>{
+ const a=await find(null,'960','w'),b=await find(null,'960','b');
+ assert.equal(a.id,b.id);assert.equal(a.seed,b.seed);
+ await change('rooms/'+a.id,g=>({...g,seed:518}));
+ const send=(ply,body)=>roomAction(a.id,'move',{ply,...body},ply%2?b.key:a.key,null);
+ await assert.rejects(send(0,{castle:'short'}),/Illegal/);
+ const line=['e2e4','e7e5','g1f3','g8f6','f1c4','f8c5','O-O','O-O','d2d3','d7d6'];
+ const orthodox=new Chess();let state;
+ for(const [ply,uci] of line.entries()){
+  const body=uci==='O-O'?{castle:'short'}:{from:uci.slice(0,2),to:uci.slice(2)};
+  orthodox.move(uci==='O-O'?uci:body);state=await send(ply,body);
+  const replay=globalThis.RivalReplay960(518,state.moves,Chess);
+  assert.equal(replay.board.fen().split(' ')[0],orthodox.fen().split(' ')[0]);
+  assert.deepEqual(replay.board.history(),state.moves);
+ }
+ await roomAction(a.id,'resign',{},a.key,null);
+ await roomAction(a.id,'rematch',{},a.key,null);
+ const next=await roomAction(a.id,'rematch',{},b.key,null);
+ assert.equal((await read('rooms/'+next.next)).value.seed,518);
+});
+test('weekly insights exclude aborted and unrelated games',async()=>{
+ const act=await session('weeklyreader');
+ const ids=[uuid(),uuid(),uuid()];
+ for(const [i,id] of ids.entries())await change('rooms/'+id,()=>({
+  phase:'finished',finishedAt:Date.now(),names:{w:i===2?'other':'weeklyreader',b:'otherplayer'},
+  moves:['e4','e5','Qh5'],result:i===1?'Game aborted':'Black wins on time'
+ }));
+ await change('users/weeklyreader',a=>({...a,games:ids}));
+ const r=(await act('weekly-insights')).data;
+ assert.equal(r.timeouts,1);assert.equal(r.earlyQueen,1);assert.equal(r.games,1);
+});
+test('blocked players cannot start an online club fixture together',async()=>{
+ const club=(await clubs('club-new',{title:'Blitz'},'alice1')).id;
+ await clubs('club-join',{club},'bob1');
+ const event=(await clubs('event-new',{club,title:'Club match'},'alice1')).id;
+ await clubs('event-join',{club,event},'bob1');
+ await change('friends/alice1-bob1',()=>({blocked:'alice1'}));
+ await assert.rejects(clubs('event-round',{club,event},'alice1'),/restriction/);
+ assert.equal((await clubs('event-get',{club,event},'alice1')).rounds.length,0);
+});
+test('a rook capture followed by equal material recovery is not a sacrifice',async()=>{
+ const source=readFileSync('public/coach.js','utf8');
+ const verify=vm.runInNewContext(source.slice(source.indexOf('const points='),source.indexOf('function gradeMove'))+';verifyOffer',{Chess});
+ const board=new Chess('4k3/8/2p5/3p4/3R4/8/8/3RK3 w - - 0 1');
+ const move=board.move('Rxd5');
+ assert.equal(await verify({evaluate:async()=>({score:0})},board,move,0),true);
+ const even=new Chess('4k3/8/2r5/2p5/2R5/8/8/2R1K3 w - - 0 1');
+ const m=even.move('Rxc5');
+ assert.equal(await verify({evaluate:async()=>({score:0})},even,m,0),false);
+});
