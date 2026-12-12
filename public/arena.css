@@ -33,3 +33,49 @@ html[data-pieces=notation] .pieceArt .notation{display:block}
 #boardPrefs{max-height:90dvh;overflow:auto}#hearCapture{margin-bottom:5px}
 
 .pieceArt .faceted,html[data-pieces=faceted] .pieceArt .carving{display:none}html[data-pieces=faceted] .pieceArt .faceted{display:block}
+
+/* The card opens the picker. Popular clocks are deep links above its hit area. */
+.feature .featureText{position:static}
+.feature #quickStart{text-decoration:none;min-height:44px}
+.feature #quickStart::after{content:"";position:absolute;inset:0;border-radius:14px}
+.feature:has(#quickStart:focus-visible){outline:3px solid var(--accent);outline-offset:3px}
+.feature .quickTimes a{position:relative;z-index:2;display:grid;place-items:center;min-height:40px;padding:7px 12px;font-size:14px;font-weight:650;text-decoration:none;background:#292e30;border:1px solid #525b5d;border-radius:8px;color:#fff}
+.feature .quickTimes a:hover,.feature .quickTimes a:focus-visible{color:#ffb799;border-color:var(--accent);background:#392e29}
+.feature .moreClock{display:block;color:#e0e4de}
+#timePicker{max-width:900px;margin:0 auto;width:100%}
+.pickerBack{display:inline-block;padding:8px 0;color:#ffb69a;font-weight:650;text-decoration:none}
+.pickerHeader{margin:12px 0 22px}
+.pickerHeader h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.05em;line-height:1.15;margin:0}
+.pickerHeader p,.pickerHint{color:#c3cbca;margin:6px 0 0}
+#clockPanel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,30px)}
+#timePicker #setup{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);column-gap:clamp(20px,3vw,40px);row-gap:16px;align-items:start}
+#timePicker .clockLabel{display:none}
+#timePicker .clockGroups{margin:0;gap:18px;display:grid;grid-template-columns:minmax(0,1fr)}
+#timePicker .clockGroups fieldset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}
+#timePicker legend{color:#f4f4ed;font-size:15px;margin-bottom:8px;padding:0}
+#timePicker .clockGroups button{font-size:clamp(13px,1.15vw,16px);min-height:46px;min-width:0;width:100%;padding:6px 2px;margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+#timePicker .clockGroups button.active{border-color:var(--accent);background:#42302a;box-shadow:inset 0 0 0 1px var(--accent);color:#ffc7ab}
+#timePicker .pickerHint{grid-column:1;font-size:13px;line-height:1.45}
+.pickerOptions{grid-column:2;grid-row:1/3;min-width:0;border-left:1px solid var(--line);padding-left:clamp(18px,2.4vw,32px);display:grid;gap:14px}
+#timePicker .pickerOptions label{display:block;margin:0;font-size:14px;color:#eef1ef}
+#timePicker input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--accent)}
+#timePicker select,#timePicker input[type=number]{display:block;width:100%;min-height:44px;margin:6px 0 0;font-size:16px}
+#timePicker #customFields:not([hidden]){display:grid;gap:10px}
+#clockSummary{border-top:1px solid var(--line);padding-top:18px;color:#ffbb9c;font-size:15px}
+#timePicker #create{width:100%;margin:0;min-height:48px;font-size:16px}
+#pickerNotice{margin:12px 0;color:#ffbf9e}
+@media(max-width:850px){
+ #timePicker{max-width:560px}
+ #timePicker #setup{grid-template-columns:minmax(0,1fr);gap:12px}
+ #timePicker .clockGroups{gap:10px}
+ #timePicker .clockGroups fieldset{gap:5px}
+ #timePicker .clockGroups button{min-height:44px}
+ .pickerOptions{grid-column:1;grid-row:auto;border:0;border-top:1px solid var(--line);padding:14px 0 0;gap:11px}
+ #timePicker .pickerHeader{margin:4px 0 14px}
+}
+
+.studyRow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:10px 0}
+.studyRow a{flex:1;overflow-wrap:anywhere;min-width:0}
+.studyRow button{font-size:13px;padding:8px}
+.studyList{margin-top:12px}
+.studyList>button{margin-top:10px}

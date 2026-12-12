@@ -5,7 +5,7 @@ See [implemented changes](CHANGELOG.md). This page tracks open work and validati
 ## Play and reliability
 
 - Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN for a shared broker. Test delivery across production regions and fallback during broker outages. Until configured, servers watch room revisions.
-- Measure clock drift, tap latency, packet loss, round trips, reconnect and prolonged outages on physical phones. Failed refreshes measure requests, not packet loss. Validate queue estimates against actual successful pairings.
+- Measure clock drift, tap latency, packet loss, round trips, reconnect and prolonged outages on physical phones. Failed refreshes measure requests, not packet loss. Compare displayed queue estimates with real wait times across clock pools.
 - Verify broadcasts, reconnect and tournament refresh on independent devices. Validate online Chess960 with full-length games on independent devices.
 
 ## Fair play and community
@@ -16,7 +16,7 @@ See [implemented changes](CHANGELOG.md). This page tracks open work and validati
 ## Coaching
 
 - Calibrate grades and sacrifice detection on annotated games. Verify live tablebase responses for every endgame and offer narration beyond device text-to-speech.
-- Expand the seven-day report beyond 24 game records with deeper engine analysis. Validate style imitation with larger samples and track recall across transposed move orders. Group custom lesson links into editable collections.
+- Expand the seven-day report beyond 24 game records with deeper engine analysis. Validate style imitation with larger samples and track recall across transposed move orders. Sync custom practice collections across signed-in devices.
 
 ## Accessibility and mobile
 

@@ -1,5 +1,11 @@
 # Rival64 changes
 
+## Online time controls
+- The Play online card opens all 13 clocks. Selecting a time never starts a search. Canceling or timing out returns to the picker with the selected clock, variant and rated preference.
+- Removed canceled rooms from queue pools and count only successful pairings toward wait estimates.
+- Added editable practice collections with local storage and share links in Learn.
+
+
 ## Online Chess960 and training
 - Added casual Chess960 queues, friend links, server-validated castling, variant replay and rematches. Removed the live directory limit of 200 games. Recheck restrictions when pairing and before creating online tournament rounds.
 - Added shareable custom move sequences and fixed the Learn collection route. Added weekly game summaries, transposition detection, more style samples, optional Lichess endgame checks and extra translations.

@@ -731,6 +731,50 @@ async function learnScreen(){
  };
  btn(creator,'Practice line',()=>customStudy(build()));
  btn(creator,'Copy lesson link',()=>share(location.origin+'/?tab=learn&lineStudy='+encodeURIComponent(build()),creator));
+ const collectionKey=learner+'customStudyList';
+ const imported=query.get('studies');
+ const listBox=elem('div',null,creator,'studyList');
+ let lines=[];
+ try{lines=imported?imported.split('|'):JSON.parse(localStorage.getItem(collectionKey)||'[]');}catch{}
+ if(!Array.isArray(lines))lines=[];
+ lines=[...new Set(lines.slice(0,12))].filter(code=>{
+  if(typeof code!=='string'||code.length>720||!/^([wb]):/.test(code))return false;
+  const c=new Chess(),san=code.slice(2).split(' ');
+  return san.length<=60&&san.length>=(code[0]==='b'?2:1)&&san.every(m=>c.move(m));
+ });
+ const saveLines=()=>{if(!imported)localStorage.setItem(collectionKey,JSON.stringify(lines));paintLines();};
+ function paintLines(){
+  listBox.replaceChildren();
+  if(!lines.length){if(imported)elem('p','No playable lines in this collection.',listBox);return;}
+  elem('h3',imported?'Shared practice lines':'My practice lines',listBox);
+  elem('small',imported?'Edit a copy here or save it on this device.':'Saved on this device · '+lines.length+' / 12',listBox);
+  lines.forEach((code,i)=>{
+   const row=elem('div',null,listBox,'studyRow');
+   link(row,(code[0]==='w'?'White':'Black')+' · '+code.slice(2),'/?tab=learn&lineStudy='+encodeURIComponent(code));
+   btn(row,'Edit',()=>{lineInput.value=code.slice(2);trainColor.value=code[0]==='w'?'White':'Black';lineInput.focus();
+    changeLine.textContent='Update line';editing=code;});
+   btn(row,'Remove',()=>{lines.splice(i,1);if(editing===code)resetLine();saveLines();});
+  });
+  const url=location.origin+'/?tab=learn&studies='+encodeURIComponent(lines.join('|'));
+  btn(listBox,'Copy collection link',()=>share(url,listBox));
+  if(imported)btn(listBox,'Save a copy',()=>{
+   const saved=JSON.parse(localStorage.getItem(collectionKey)||'[]');
+   const merged=[...new Set([...saved,...lines])];
+   if(merged.length>12)bad('Make room in your practice list before saving these lines.');
+   localStorage.setItem(collectionKey,JSON.stringify(merged));noticeHub('Practice lines saved on this device.');
+  });
+ }
+ let editing=null;
+ function resetLine(){editing=null;lineInput.value='';changeLine.textContent='Add to collection';}
+ const changeLine=btn(creator,'Add to collection',()=>{
+  const code=build(),at=lines.indexOf(editing);
+  if(lines.includes(code)&&code!==editing)bad('Already in this collection.');
+  if(at<0&&lines.length>=12)bad('This collection holds 12 lines.');
+  if(at<0)lines.push(code);else lines[at]=code;
+  resetLine();saveLines();
+ });
+ creator.append(listBox);paintLines();
+ if(imported)creator.scrollIntoView({block:'start'});
  const repertoire=panel('My repertoire',aside);let pins=0;
  for(const [i,[name]] of courses.entries())for(const color of ['w','b']){
   if(!learned('repertoire:'+i+color))continue;
@@ -843,7 +887,20 @@ function hillBoard(){
 (function localize(){
  const index=['Deutsch','Français','Español'].indexOf(localStorage.getItem('navLanguage'));
  if(index<0)return;
- const labels=new Map(`Create a lesson|Lektion erstellen|Créer une leçon|Crear lección
+ const labels=new Map(`Choose a clock|Zeit wählen|Choisir une cadence|Elegir tiempo
+Choose your time control|Wähle deine Bedenkzeit|Choisis ta cadence|Elige tu ritmo de juego
+‹ Play lobby|‹ Spiellobby|‹ Salon de jeu|‹ Sala de juego
+Custom clock|Eigene Bedenkzeit|Cadence personnalisée|Tiempo personalizado
+Minutes|Minuten|Minutes|Minutos
+Increment (seconds)|Zeitbonus (Sekunden)|Incrément (secondes)|Incremento (segundos)
+Rated game · Sign-in required|Gewertet · Anmeldung erforderlich|Partie classée · Connexion requise|Con puntos · Inicia sesión
+Starting search…|Suche läuft…|Recherche en cours…|Buscando…
+Search canceled. Your settings are ready.|Suche abgebrochen. Deine Auswahl bleibt erhalten.|Recherche annulée. Tes réglages sont conservés.|Búsqueda cancelada. Se mantiene tu selección.
+Cancel search|Suche abbrechen|Annuler la recherche|Cancelar búsqueda
+Add to collection|Zur Sammlung hinzufügen|Ajouter à la collection|Añadir a la colección
+Copy collection link|Sammlungslink kopieren|Copier le lien de la collection|Copiar enlace de la colección
+My practice lines|Meine Varianten|Mes variantes|Mis variantes
+Create a lesson|Lektion erstellen|Créer une leçon|Crear lección
 Custom lesson|Eigene Lektion|Leçon personnalisée|Lección personalizada
 Practice line|Variante üben|Travailler la variante|Practicar línea
 Copy lesson link|Lektionslink kopieren|Copier le lien du cours|Copiar enlace de la lección
@@ -944,7 +1001,7 @@ Refresh live games|Live-Partien aktualisieren|Actualiser les parties|Actualizar 
 Create classroom invite|Einladung erstellen|Créer une invitation|Crear invitación
 Save social settings|Einstellungen speichern|Enregistrer les préférences|Guardar preferencias
 ↓ Download app|↓ App herunterladen|↓ Télécharger|↓ Descargar app`.split('\n').map(line=>{const words=line.split('|');return [words[0],words[index+1]];}));
- const selector='[role="status"],label,button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
+ const selector='#quickStart,.pickerBack,.pickerHeader p,[role="status"],label,button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
  function translate(el){
   if(!el?.matches?.(selector)||el.closest('.rail,[contenteditable]'))return;
   for(const n of el.childNodes)if(n.nodeType===3&&labels.has(n.data.trim())){
