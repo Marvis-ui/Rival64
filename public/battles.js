@@ -165,6 +165,19 @@ function study(index,side,mode,start=0){
     if(end||j===index)continue;
     const branch=path.split(' ');
     if(branch[n]!==next&&branch.slice(0,n).join(' ')===c.history().join(' ')){
+     btn(tools,'Compare branches · '+next+' / '+branch[n],async()=>{
+      const worker=engine(),fen=c.fen(),summary=elem('p','Comparing positions…',tools);summary.role='status';
+      try{
+       const scores=[];
+       for(const san of [next,branch[n]]){
+        const copy=new Chess(fen);if(!copy.move(san))continue;
+        const result=await worker.evaluate(copy.fen(),'depth 10');
+        const reply=result.best?uci(copy,result.best)?.san:null;
+        scores.push(san+' · '+evalText((side==='w'?-1:1)*result.score)+(reply?' · reply '+reply:''));
+       }
+       summary.textContent='White evaluation · '+scores.join(' / ');
+      }finally{worker.end();}
+     });
      btn(tools,'Instead play '+branch[n]+' · '+other,()=>study(j,side,mode,n));
     }
    }
@@ -182,14 +195,14 @@ function styleMove(c,samples){
   (m.san.endsWith('#')?100000:0)+(m.promotion==='q'?3:0)+Math.random()})).sort((a,b)=>b.score-a.score)[0].m;
  return c.move(best);
 }
-function coachBoard(c=new Chess(),side='w',group=false,samples=null){
+function coachBoard(c=new Chess(),side='w',group=false,samples=null,opponent=''){
  show(group?'Position classroom':'Play against coach');link(hub,'‹ Learn','/?tab=learn');
  const wrap=elem('div',null,hub,'spread'),left=panel('',wrap),right=panel(group?'Set up your position':'Practice game',wrap);
  if(samples){
-  $('hubTitle').textContent='Play your style';
+  $('hubTitle').textContent=opponent?'Prepare for '+opponent:'Play your style';
   const pct=fn=>Math.round(100*samples.filter(fn).length/samples.length);
   elem('p',samples.length+' sampled moves · '+pct(x=>x.capture)+'% captures · '+pct(x=>x.check)+'% checks',right);
-  elem('p','The bot repeats familiar positions and favors your usual pieces and tactics. It does not reproduce your rating.',right);
+  if(!opponent)elem('p','The bot repeats familiar positions and favors your usual pieces and tactics. It does not reproduce your rating.',right);
  }
  const msg=elem('p','',right),history=elem('p','',right);msg.role='status';let busy=false;
  const paint=mini(left,c,async m=>{if(busy||c.game_over()||!group&&c.turn()!==side)return;c.move(m);paint();await update();},side==='b');
@@ -208,7 +221,7 @@ function coachBoard(c=new Chess(),side='w',group=false,samples=null){
  else{
   btn(right,'Ask coach',async()=>{if(busy||c.game_over())return;busy=true;try{const m=uci(new Chess(c.fen()),await think());msg.textContent='Try '+m.san+' ('+m.from+' → '+m.to+').';}finally{busy=false;}});
   btn(right,'Review this game',()=>{if(!c.history().length)bad('Play a move first.');return reviewGame(c.pgn());});
-  btn(right,'New game as '+(side==='w'?'Black':'White'),()=>coachBoard(new Chess(),side==='w'?'b':'w',false,samples));
+  btn(right,'New game as '+(side==='w'?'Black':'White'),()=>coachBoard(new Chess(),side==='w'?'b':'w',false,samples,opponent));
  }
  btn(right,'Undo',()=>{if(busy)return;c.undo();if(!group&&c.turn()!==side)c.undo();paint();return update();});
  update();
@@ -251,3 +264,4 @@ async function downloadPack(){
  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rival64 offline</title><style>body{background:#16191b;color:white;font:18px system-ui;max-width:640px;margin:auto;padding:12px}main{display:grid;grid-template-columns:repeat(8,1fr)}main button{aspect-ratio:1;border:0;padding:0;font-size:min(9vw,52px);color:black}#next{padding:12px;margin-top:16px}</style><h1>Rival64 · Offline tactics</h1><p role="status"></p><main></main><button id="next">Next puzzle</button><footer>Positions from the Lichess puzzle database · CC0</footer><script>'+rules+'<\/script><script>('+offline.toString()+')('+JSON.stringify(pack)+')<\/script>';
  const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=document.createElement('a');a.href=url;a.download='Rival64-offline.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+

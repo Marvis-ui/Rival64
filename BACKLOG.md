@@ -1,22 +1,24 @@
 # Rival64 product backlog
 
-See [completed changes](CHANGELOG.md).
+See [implemented changes](CHANGELOG.md). This page tracks open work and validation.
 
 ## Play and reliability
-- Measure the new server round-trip indicator under mobile network loss. Replace shared storage revision checks with a dedicated cross-region message broker. Measure clock drift, tap latency, packet loss, reconnect and prolonged outages on physical phones.
-- Verify production broadcasts, reconnect and tournament refresh with independent devices. Add queue estimates and network quality.
-- Expand King of the Hill to online play. Add Chess960 with castling tests.
+
+- Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN for a shared broker. Test delivery across production regions and fallback during broker outages. Until configured, servers watch room revisions.
+- Measure clock drift, tap latency, packet loss, round trips, reconnect and prolonged outages on physical phones. Failed refreshes measure requests, not packet loss. Validate queue estimates against actual successful pairings.
+- Verify broadcasts, reconnect and tournament refresh on independent devices. Extend local Chess960 to online games and test full game replays.
 
 ## Fair play and community
-- Configure two trusted independent reviewers using RIVAL64_MODERATORS. Migrate historical reports, audit restrictions across rematches and pending queues, extend blocking and explain decisions.
-- Add promotion matches and persistent league history beyond weekly badges. Add friend activity, notification preferences, reminders, series standings, broadcast commentary and custom tournament branding.
-- Expand the live directory beyond the latest opted-in rated games.
+
+- Assign two trusted, independent account IDs through RIVAL64_MODERATORS. Run Import historical reports from the staff queue and reconcile counts. Audit blocking across tournaments, guest seats and simultaneous requests.
+- Extend in-app friend activity and calendar reminders with granular push controls. Validate league promotion pacing with real participation. Replace the 200-room Watch index with an active game index.
 
 ## Coaching
-- Calibrate grades and sacrifice detection against annotated games. Teach playable refutations and compare opening branches.
-- Track recurring mistakes across games, seven-day recall and long-term achievements. Add personalized weekly recommendations, opponent preparation, style imitation and shared lesson collections.
-- Verify endgames with tablebases. Expand spoken coaching beyond device text-to-speech.
+
+- Calibrate grades and sacrifice detection on annotated games. Verify endgames with tablebases and offer narration beyond device text-to-speech.
+- Extend personal recommendations beyond saved positions to automatic weekly analysis. Validate style imitation with larger samples and track recall across transposed move orders. Add custom authored lessons to shared lists.
 
 ## Accessibility and mobile
-- Translate remaining screens, coaching explanations and dynamic messages, audit contrast and test keyboard navigation with screen readers.
-- Android debug and iOS simulator builds compiled in Actions. Verify on physical devices, test restoration and native friend matches, then add signed-in matchmaking and ratings. Test Google sign-in, offline behavior and touch on physical devices. Configure signing and release through TestFlight, App Store and Google Play.
+
+- Complete dynamic messages, lessons and screen translations. Audit all color themes and test screen readers and keyboard navigation on real devices.
+- Verify native friend matches, restoration, Google sign-in, offline behavior and touch on Android and iPhone. Add native account matchmaking and ratings. Configure signed builds and release through TestFlight, App Store and Google Play.

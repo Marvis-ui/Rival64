@@ -1,4 +1,12 @@
 # Rival64 changes
+## Variants, training and community
+- Play casual King of the Hill online or by invitation. Try local Chess960 in Learn. Added castling tests and checks for all 960 layouts.
+- Added recent queue wait estimates, connection quality, optional Redis notifications with room fallback, and block checks for queues, invitations and rematches.
+- Added reviewer-only historical import, restriction expiry details, career promotions and history. Friend results and casual broadcasts require opt-in.
+- Added event colors, commentary, calendar reminders for weekly events, series standings and more live directory pages.
+- Practice replies in Review. Compare opening branches, share saved lesson lists, rehearse recent opponents and track seven-day recall in Learn.
+- Improved keyboard focus and translated more controls into German, Spanish and French.
+
 
 ## Match reliability
 - Display recent server round-trip time. Check active restrictions when pairing queued players and requesting rated rematches.
@@ -72,4 +80,5 @@
 - Auto color assignment, optional strict matchmaking colors and bot side selection.
 - Ordered premoves with cancellation, optional auto-queen, draw offers and early aborts.
 - Captures, material balance, arrow keys and a board focus view.
+
 

@@ -111,10 +111,16 @@ async function accountScreen(){
  btn(edit,'Cancel',()=>location.reload());
  const layout=elem('div',null,hub,'profileLayout'),left=elem('div',null,layout),right=elem('aside',null,layout,'profileAside');
  const stats=panel('Results',left),friends=panel('Friends',right),clubs=panel('Clubs',right),settings=panel('Account settings',left);
+ const levels=['Placement','Bronze','Silver','Gold','Diamond'],league=a.league||{tier:0,progress:0,history:[]};
+ elem('h3',levels[league.tier]+' · Career league',summary);
+ elem('p',league.tier===4?'Top division reached':league.progress===8?'Promotion match · Win your next rated game to reach '+levels[league.tier+1]+'. A loss or draw keeps your chance open.':league.progress+' / 8 points to a promotion match · Rated wins earn 2, draws earn 1.',summary);
+ for(const step of league.history.slice().reverse())link(summary,levels[step.tier]+' · '+new Date(step.at).toLocaleDateString(),'/?game='+step.game);
  call('invites').then(({list})=>{for(const invite of list)link(friends,'Challenge from '+invite.from+' · '+invite.minutes+' min','/?game='+invite.id);}).catch(e=>noticeHub(e.message));
  const search=input(friends,'Find a player'),results=elem('div',null,friends);
  btn(friends,'Search players',async()=>{const {list}=await call('directory',{term:search.value});results.replaceChildren();if(!list.length)elem('p','No matches. Try their full username.',results);for(const n of list)link(results,n,playerUrl(n));});
- call('friends').then(({list})=>{for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:'',blocked:' · Blocked',unavailable:' · Unavailable'})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
+ call('friends').then(({list})=>{
+ for(const f of list.filter(x=>x.last).sort((a,b)=>b.last-a.last).slice(0,5))elem('p',f.username+' · '+f.result.toLowerCase()+' a rated game · '+new Date(f.last).toLocaleDateString(),friends);
+ for(const f of list)link(friends,f.username+({sent:' · Pending',received:' · Accept request',friends:'',blocked:' · Blocked',unavailable:' · Unavailable'})[f.state],playerUrl(f.username));}).catch(e=>noticeHub(e.message));
  for(const club of a.clubs)call('club-get',{club}).then(c=>link(clubs,c.title,'/?tab=clubs&club='+club)).catch(()=>{});
  link(clubs,'Browse my clubs','/?tab=clubs');
  const language=select(settings,'Interface language (partial translations)',['English','Deutsch','Français','Español']);language.value=localStorage.getItem('navLanguage')||'English';language.onchange=()=>{localStorage.setItem('navLanguage',language.value);location.reload();};
@@ -123,11 +129,19 @@ async function accountScreen(){
  async function showCases(body){
   const data=await call(body?'case-update':'cases',body||{});cases.replaceChildren();
   elem('h3',data.staff?'Moderation queue':'My reports and appeals',cases);
+  if(data.staff)btn(cases,'Import historical reports',async()=>{
+   let cursor=null,total=0;
+   do{
+    const page=await call('case-import',{cursor});total+=page.added;cursor=page.next;
+   }while(cursor);
+   await showCases();noticeHub(total+' historical reports imported.');
+  });
   if(!data.items.length)elem('p','No cases yet.',cases);
   for(const x of data.items){
    const box=elem('article',null,cases,'hubpanel');
    link(box,x.reason+' · '+x.status,'/?game='+x.room);
    if(x.subject)elem('p','Reported player · '+x.subject,box);
+   if(x.until)elem('p',x.until>Date.now()?'Rated play paused until '+new Date(x.until).toLocaleString()+'. Casual games remain available.':'Rated restriction ended.',box);
    if(x.message)elem('p',x.message,box);
    if(x.history)for(const step of x.history)elem('small',step.status+' · '+step.message,box);
    if(x.review||x.appeal){
@@ -138,7 +152,7 @@ async function accountScreen(){
  }
  btn(settings,'Reports and appeals',()=>showCases());
  const controlsByKey={};
- for(const [key,title] of Object.entries({listed:'List my username in search and rated standings',broadcast:'Allow listed rated games in Watch live when both players agree',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
+ for(const [key,title] of Object.entries({listed:'List my username in search and rated standings',broadcast:'Allow listed rated games in Watch live when both players agree',casual:'Also allow casual matchmaking broadcasts when both players agree',activity:'Share my latest rated result with friends',presence:'Show when I was recently active',alerts:'Show a reminder for pending requests and challenges on my profile'})){
   const l=elem('label',null,settings),box=elem('input',null,l);box.type='checkbox';box.checked=!!a.visibility?.[key];l.append(' '+title);controlsByKey[key]=box;
  }
  btn(settings,'Save social settings',async()=>{await call('visibility',Object.fromEntries(Object.entries(controlsByKey).map(([k,v])=>[k,v.checked])));location.reload();});
@@ -226,12 +240,14 @@ function mini(parent,chess,onMove,flipped=false){
  const board=elem('div',null,parent,'miniBoard');let selected=null;
  board.onkeydown=e=>{
   const i=[...board.children].indexOf(e.target),n={ArrowLeft:i%8?i-1:i,ArrowRight:i%8===7?i:i+1,ArrowUp:i-8,ArrowDown:i+8}[e.key];
-  if(n!==undefined){e.preventDefault();board.children[n]?.focus();}
+  if(n!==undefined){e.preventDefault();if(board.children[n]){e.target.tabIndex=-1;board.children[n].tabIndex=0;board.children[n].focus();}}
  };
  const render=()=>{const focus=[...board.children].indexOf(document.activeElement);board.replaceChildren();const targets=selected?chess.moves({square:selected,verbose:true}):[];
  for(let r=0;r<8;r++)for(let f=0;f<8;f++){
   const sq=files[flipped?7-f:f]+(flipped?r+1:8-r),p=chess.get(sq);
   const b=elem('button',null,board,'sq '+((r+f)%2?'deep ':'')+(sq===selected?'selected ':'')+(targets.some(m=>m.to===sq)?'target ':'')+(p?'occupied':''));
+  if(onMove)b.tabIndex=focus>=0?(focus===r*8+f?0:-1):(r===0&&f===0?0:-1);
+  else b.tabIndex=-1;
   b.setAttribute('aria-label',sq+(p?' '+(p.color==='w'?'white ':'black ')+labels[p.type]:' empty'));
   if(p)b.append(pieceArt(p.type,p.color));
   if(f===0)elem('small',String(flipped?r+1:8-r),b,'rank');if(r===7)elem('small',files[flipped?7-f:f],b,'file');
@@ -251,6 +267,16 @@ function engine(){
  return {evaluate(fen,limit="depth 8"){return new Promise((ok,no)=>{resolve=ok;reject=no;result={score:0};timeout=setTimeout(()=>no(Error('Engine timed out. Retry analysis.')),20000);worker.postMessage('position fen '+fen);worker.postMessage('go '+limit);});},end:()=>worker.terminate()};
 }
 async function reviewScreen(){
+ if(query.has('collection')){
+  show('Shared lessons');link(hub,'‹ Learn','/?tab=learn');
+  const box=panel('Practice list');
+  for(const entry of new Set(query.get('collection').split(',').slice(0,40))){
+   if(!/^\d{1,3}[wb]$/.test(entry))continue;
+   const i=Number(entry.slice(0,-1)),side=entry.slice(-1);
+   if(courses[i])link(box,courses[i][0]+' · '+(side==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+side).className='practiceLink';
+  }
+  if(!box.children[1])elem('p','No recognized lessons in this link.',box);return;
+ }
  if(query.has('class'))return classroom(query.get('class'));
  if(query.has('opening'))return openingLab();
  show('Game review');if(query.has('localId')){const g=readLocalArchive().find(g=>g.id===query.get('localId'));if(!g)bad('Game unavailable on this device.');return reviewGame(g.pgn);}if(query.get('shared')){sessionReview=query.get('shared');const r=await call('review-get',{id:sessionReview});await reviewGame(r.pgn,r.ply,r.fen);return;}
@@ -491,8 +517,12 @@ async function community(){
    pool.onchange=paint;paint();
   }).catch(e=>noticeHub(e.message));
   const live=panel('Watch live'),games=elem('div',null,live);
-  async function reload(){const r=await call('watch');games.replaceChildren();if(!r.games.length)elem('p','No public rated games in progress.',games);
-   for(const g of r.games)link(games,g.w+' vs '+g.b+' · Move '+Math.ceil(g.ply/2),'/?game='+g.id).className='practiceLink';
+  async function reload(offset=0){
+   const r=await call('watch',{offset});if(!offset)games.replaceChildren();
+   games.querySelector('[data-more]')?.remove();
+   if(!r.games.length&&!games.children.length&&r.next==null)elem('p','No public games in progress.',games);
+   for(const g of r.games)link(games,g.w+' vs '+g.b+' · '+g.mode+' · Move '+Math.ceil(g.ply/2),'/?game='+g.id).className='practiceLink';
+   if(r.next!=null)btn(games,'Check older games',()=>reload(r.next)).dataset.more='1';
   }
   btn(live,'Refresh live games',reload);reload().catch(e=>noticeHub(e.message));
  }
@@ -511,20 +541,46 @@ async function community(){
  const labels={};for(let i=0;i<c.members.length;i+=100)Object.assign(labels,(await call('labels',{names:c.members.slice(i,i+100)})).labels);
  const display=n=>labels[n]||n;
  if(!event){for(const [year,completed] of Object.entries(c.seasons||{}).reverse()){const season=panel(year+' season');const scores=new Map();for(const e of Object.values(completed)){elem('p',e.title+' · '+e.table.filter(x=>x.points===e.table[0].points).map(x=>display(x.name)).join(' & '),season);for(const row of e.table)scores.set(row.name,(scores.get(row.name)||0)+row.points);}for(const [name,pts] of [...scores].sort((a,b)=>b[1]-a[1]))elem('div',display(name)+' · '+pts+' season points',season,'scoreline');}
+ const totals=new Map();
+ for(const event of Object.values(c.seasons||{}).flatMap(Object.values)){
+  if(!event.series)continue;
+  if(!totals.has(event.series))totals.set(event.series,{name:event.seriesTitle,points:new Map()});
+  const scores=totals.get(event.series).points;
+  for(const row of event.table)scores.set(row.name,(scores.get(row.name)||0)+row.points);
+ }
+ for(const {name,points} of totals.values()){
+  const block=panel(name+' · Series standings');
+  for(const [player,score] of [...points].sort((a,b)=>b[1]-a[1]))elem('div',display(player)+' · '+score+' pts',block,'scoreline');
+ }
  const p=panel('Club members');elem('p',c.members.map(display).join(', '),p);btn(p,'Copy club invite',()=>share(location.href,p));
   const events=panel('Events'),items=elem('div',null,events,'rows');for(const e of c.events)link(items,e.title,'/?tab=clubs&club='+id+'&event='+e.id);
-  if(c.host===account.name){const form=panel('Organize an event'),title=input(form,'Event name'),type=select(form,'Competition',['Club championship','Swiss','Best of five','Survival Arena']),format=select(form,'Board',['Online','Physical boards']);const weeks=select(form,'Weekly editions',['1','2','4','8']),date=input(form,'First date (weekly series only)','date');elem('small','Each edition has separate registration. The organizer starts each round manually.',form);btn(form,'Create event',async()=>{const e=await act('event-new',{weeks:Number(weeks.value),date:date.value,title:title.value,type:type.value,physical:format.value==='Physical boards'});location.href='/?tab=clubs&club='+id+'&event='+e.id;});}return;
+  if(c.host===account.name){const form=panel('Organize an event'),title=input(form,'Event name'),type=select(form,'Competition',['Club championship','Swiss','Best of five','Survival Arena']),format=select(form,'Board',['Online','Physical boards']);const accent=input(form,'Event color');accent.type='color';accent.value='#ff986f';const weeks=select(form,'Weekly editions',['1','2','4','8']),date=input(form,'First date (weekly series only)','date');elem('small','Each edition has separate registration. The organizer starts each round manually.',form);btn(form,'Create event',async()=>{const e=await act('event-new',{accent:accent.value,weeks:Number(weeks.value),date:date.value,title:title.value,type:type.value,physical:format.value==='Physical boards'});location.href='/?tab=clubs&club='+id+'&event='+e.id;});}return;
  }
  async function refreshEvent(){const e=await act('event-get');hub.replaceChildren();$('hubTitle').textContent=e.title;
-  const p=panel(e.type);elem('p',e.format==='online'?'Online boards':'Physical boards · Both players confirm the result',p);const buttons=actions(p);
+  const p=panel(e.type);
+  if(e.accent)p.style.borderTop='5px solid '+e.accent;
+  if(e.date){
+   elem('p',e.date+' · Organizer starts the first round manually',p);
+   btn(p,'Add to calendar',()=>{
+    const blob=new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Rival64//Events//EN','BEGIN:VEVENT','UID:'+e.id+'@rival64.vercel.app','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART;VALUE=DATE:'+e.date.replaceAll('-',''),'SUMMARY:Rival64 tournament','URL:'+location.href,'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Rival64 tournament tomorrow','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')],{type:'text/calendar'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rival64.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+   });
+  }
+  if(e.finished)for(const item of e.comments||[])elem('p',item.text,p);
+  elem('p',e.format==='online'?'Online boards':'Physical boards · Both players confirm the result',p);const buttons=actions(p);
   if(e.type==='Swiss')elem('p','Swiss · '+Math.max(1,Math.ceil(Math.log2(Math.max(2,e.players.length))))+' rounds. Similar scores are paired together. A bye earns one point.',p);if(e.type==='Survival Arena')elem('p','Three lives. Each loss costs a life. Clocks get faster each round; highest score wins after nine rounds.',p);if(!e.rounds.length&&!e.players.includes(account.name))btn(buttons,'Enter event',async()=>{await act('event-join');await refreshEvent();});
   if(c.host===account.name&&!e.finished)btn(buttons,e.rounds.length?'Advance round':'Start first round',async()=>{await act('event-round');await refreshEvent();});
   btn(buttons,'Refresh standings',refreshEvent);btn(buttons,'Copy event link',()=>share(location.href,p));
   clearInterval(syncTimer);
   if(e.format==='online'&&!e.finished){
    const live=panel('Live boards');
+   if(c.host===account.name){
+    const text=input(p,'Broadcast commentary','textarea');text.maxLength=280;
+    btn(p,'Post commentary',async()=>{renderLive(await act('event-comment',{text:text.value}));text.value='';});
+   }
    const renderLive=event=>{
     live.replaceChildren();elem('h2','Live boards',live);
+    for(const item of (event.comments||[]).slice(0,5))elem('p',new Date(item.at).toLocaleTimeString()+' · '+item.text,live);
     const boards=event.rounds.flat().filter(m=>m.live);
     if(!boards.length)elem('p','No games in progress.',live);
     const grid=elem('div',null,live,'broadcastGrid');for(const m of boards){const a=link(grid,display(m.w)+' vs '+display(m.b)+' · '+m.live.last+' · Watch board','/?game='+m.game);a.className='liveBoardLink';if(m.live.line){const pos=new Chess(m.live.startFen||undefined);for(const move of m.live.line)pos.move(move);diagram(elem('div',null,a,'dailyBoard'),pos);}}
@@ -590,6 +646,7 @@ async function learnScreen(){
   if(!samples.length){show('Play your style');elem('p','Finish an online game while signed in to build your practice opponent.',hub);return;}
   return coachBoard(new Chess(),'w',false,samples);
  }
+ if(query.has('960'))return chess960Page();
  if(query.has('hill'))return hillBoard();
  if(query.has('coach'))return coachBoard();
  if(query.has('room'))return coachBoard(new Chess(),'w',true);
@@ -618,7 +675,7 @@ async function learnScreen(){
  function choose(end){openings.setAttribute('aria-pressed',String(!end));endings.setAttribute('aria-pressed',String(end));render(end);}
  choose(false);
  const practice=panel('Practice',aside);
- for(const [name,copy,path] of [['Play your style','Practice against an opponent modeled on your recent signed-in games.','style'],['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
+ for(const [name,copy,path] of [['Chess960','Play a shuffled starting position on one device.','960'],['Play your style','Practice against an opponent modeled on your recent signed-in games.','style'],['King of the Hill','Two players on one device. Reach the center with your king or checkmate.','hill'],['Play against coach','Play a full game, ask for a move or review your decisions.','coach'],['Position classroom','Set up a board and invite friends to compare their ideas.','room']]){
   const a=link(practice,'','/?tab=learn&'+path+'=1');a.className='practiceLink';elem('strong',name+' →',a);elem('p',copy,a);
  }
  const repertoire=panel('My repertoire',aside);let pins=0;
@@ -626,6 +683,10 @@ async function learnScreen(){
   if(!learned('repertoire:'+i+color))continue;
   pins++;link(repertoire,name+' · '+(color==='w'?'White':'Black'),'/?tab=learn&opening=1&line='+i+'&side='+color).className='practiceLink';
  }
+ if(pins)btn(repertoire,'Share lesson collection',()=>{
+  const keys=courses.flatMap((_,i)=>['w','b'].map(s=>i+s)).filter(k=>learned('repertoire:'+k));
+  return share(location.origin+'/?tab=learn&collection='+keys.join(','),repertoire);
+ });
  if(!pins)elem('p','Save an opening and your preferred side during a lesson. Sign in to sync new saves across devices.',repertoire);
  if(learner){
   const legacy=Object.fromEntries(Object.keys(localStorage).filter(k=>/^(learn|repertoire):[0-9]{1,3}[wb]$/.test(k)).map(k=>[k,localStorage.getItem(k)]));
@@ -634,14 +695,44 @@ async function learnScreen(){
  const saved=panel('From your games',aside);
  const a=await profile();
  if(!a.name){link(saved,'Sign in for personal drills','/?tab=profile');return;}
+ const prep=panel('Prepare for an opponent',main);
+ const opponent=input(prep,'Username from a recent game');
+ elem('p','Rehearse their moves from your last 16 game records. Unfamiliar positions use their piece and capture preferences.',prep);
+ btn(prep,'Practice against their style',async()=>{
+  if(!opponent.value.trim())bad('Enter an opponent.');
+  const {samples}=await call('style',{opponent:opponent.value.trim()});
+  if(!samples.length)bad('No recent games together.');
+  coachBoard(new Chess(),'w',false,samples,opponent.value.trim());
+ });
  if(!a.practice?.length){elem('p','Save a missed move in Game Review to practice it here.',saved);link(saved,'Choose a game','/?tab=review');return;}
- const pick=input(saved,'Saved position number','number');pick.min=1;pick.max=a.practice.length;pick.value=1;
- btn(saved,'Practice position',()=>{
+ const themes=new Map(),week=604800000,now=Date.now();
+ for(const [i,p] of a.practice.entries()){
+  const m=new Chess(p.fen).move(p.san);if(!m)continue;
+  const theme=m.san.endsWith('#')?'checkmate':m.captured?'captures':m.san.endsWith('+')?'checks':({p:'pawn moves',k:'king moves',b:'bishop moves',q:'queen moves',n:'knight moves',r:'rook moves'})[m.piece];
+  if(!themes.has(theme))themes.set(theme,{games:new Set(),indexes:[]});
+  const group=themes.get(theme);if(p.source)group.games.add(p.source);group.indexes.push(i);
+ }
+ const due=a.practice.findIndex(p=>p.saved&&now-p.saved>=week&&p.recall===undefined&&now-(p.last||0)>=86400000);
+ const tested=a.practice.filter(p=>p.recall!==undefined);
+ const plan=panel('This week’s practice',main);
+ const [theme,group]=[...themes].sort((a,b)=>b[1].games.size-a[1].games.size||b[1].indexes.length-a[1].indexes.length)[0]||[];
+ if(group)elem('p','Focus on '+theme+' · '+group.indexes.length+' saved positions'+(group.games.size?' from '+group.games.size+' tracked games':'')+'. Try three without hints this week.',plan);
+ const wins=a.practice.reduce((n,p)=>n+(p.wins||0),0);
+ elem('p','Seven-day recall · '+tested.filter(p=>p.recall).length+' / '+tested.length+' correct on the first attempt after a week.',plan);
+ elem('p',wins+' daily first-try solves · '+(wins>=100?'Century':wins>=25?'Tactician':wins>=5?'Rising star':'Reach 5 for Rising star'),plan);
+ const pick=input(saved,'Saved position number','number');pick.type='number';pick.min=1;pick.max=a.practice.length;pick.value=1;
+ if(due>=0)btn(plan,'Test seven-day recall',()=>{pick.value=due+1;train();});
+ if(group)btn(plan,'Start recommended drill',()=>{pick.value=group.indexes.slice().sort((i,j)=>(a.practice[i].last||0)-(a.practice[j].last||0))[0]+1;train();});
+ btn(saved,'Practice position',train);
+ function train(){
   const p=a.practice[Number(pick.value)-1];if(!p)bad('Choose a saved position.');
   show('Personal practice');link(hub,'‹ Learn','/?tab=learn');
   const c=new Chess(p.fen),box=panel('Find the best move'),msg=elem('p',c.turn()==='w'?'White to move':'Black to move',box);let solved=false;
-  const paint=mini(box,c,m=>{if(solved)return;if(m.san!==p.san){msg.textContent='Try another move.';return;}solved=true;c.move(m);paint();msg.textContent='Correct! '+m.san;},c.turn()==='b');
- });
+  let attempted=false;msg.role='status';
+  const paint=mini(box,c,m=>{if(solved)return;
+   if(!attempted){attempted=true;call('recall',{fen:p.fen,san:m.san}).catch(()=>noticeHub('Practice result could not sync.'));}
+   if(m.san!==p.san){msg.textContent='Try another move.';return;}solved=true;c.move(m);paint();msg.textContent='Correct! '+m.san;},c.turn()==='b');
+ }
 }
 const selectedTab=query.get('tab');
 if(!selectedTab){
@@ -687,7 +778,21 @@ function hillBoard(){
 (function localize(){
  const index=['Deutsch','Français','Español'].indexOf(localStorage.getItem('navLanguage'));
  if(index<0)return;
- const labels=new Map(`Play online|Online spielen|Jouer en ligne|Jugar en línea
+ const labels=new Map(`Game type|Spielvariante|Variante|Variante
+Play the refutation|Widerlegung spielen|Jouer la réfutation|Jugar la refutación
+Show reply|Antwort zeigen|Voir la réponse|Ver respuesta
+Save missed moves|Verpasste Züge speichern|Enregistrer les coups manqués|Guardar jugadas omitidas
+Lesson complete|Lektion abgeschlossen|Leçon terminée|Lección completada
+Share lesson collection|Lektionen teilen|Partager les leçons|Compartir lecciones
+Test seven-day recall|Nach sieben Tagen testen|Réviser après sept jours|Repasar a los siete días
+Start recommended drill|Empfohlene Übung starten|Commencer l’exercice conseillé|Empezar el ejercicio recomendado
+Compare branches|Varianten vergleichen|Comparer les variantes|Comparar variantes
+Post commentary|Kommentar veröffentlichen|Publier le commentaire|Publicar comentario
+Add to calendar|Zum Kalender hinzufügen|Ajouter au calendrier|Añadir al calendario
+Live boards|Live-Bretter|Échiquiers en direct|Tableros en vivo
+Your move|Du bist am Zug|À toi de jouer|Tu turno
+Opponent to move|Gegner am Zug|Au tour de l’adversaire|Turno del rival
+Play online|Online spielen|Jouer en ligne|Jugar en línea
 Play lobby|Spiellobby|Salon de jeu|Sala de juego
 Find a match|Partie suchen|Trouver une partie|Buscar partida
 Play a bot|Gegen einen Bot spielen|Jouer contre un robot|Jugar contra un bot
@@ -763,7 +868,7 @@ Refresh live games|Live-Partien aktualisieren|Actualiser les parties|Actualizar 
 Create classroom invite|Einladung erstellen|Créer une invitation|Crear invitación
 Save social settings|Einstellungen speichern|Enregistrer les préférences|Guardar preferencias
 ↓ Download app|↓ App herunterladen|↓ Télécharger|↓ Descargar app`.split('\n').map(line=>{const words=line.split('|');return [words[0],words[index+1]];}));
- const selector='button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
+ const selector='label,button:not(.sq),h1,h2,h3,summary,.puzzleTurn strong,.tacticsPrompt,.learnHero a,.practiceLink strong,.downloadApp';
  function translate(el){
   if(!el?.matches?.(selector)||el.closest('.rail,[contenteditable]'))return;
   for(const n of el.childNodes)if(n.nodeType===3&&labels.has(n.data.trim())){
@@ -778,3 +883,4 @@ Save social settings|Einstellungen speichern|Enregistrer les préférences|Guard
   for(const node of change.addedNodes)if(node.nodeType===1)scan(node);
  }}).observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
+

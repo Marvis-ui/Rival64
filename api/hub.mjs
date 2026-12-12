@@ -1,6 +1,6 @@
 import {battle} from '../lib/battles.mjs';
 import {googleClient,googleStart,googleLogin} from '../lib/google.mjs';
-import {wrapper,read,change,fail,uuid} from '../lib/store.mjs';
+import {reportBatch,wrapper,read,change,fail,uuid} from '../lib/store.mjs';
 import {user,auth,profile,remember,logout,findPlayer,setUsername,displayName,reservePuzzle} from '../lib/accounts.mjs';
 import {clubs} from '../lib/clubs.mjs';
 import {Chess} from '../lib/rules.mjs';
@@ -63,9 +63,9 @@ export default wrapper(async(req,res,b)=>{
    return {};
   }
   if(!me.username)fail('Choose a username first.');
-  const settings={broadcast:!!b.broadcast,listed:!!b.listed,presence:!!b.presence,alerts:!!b.alerts};
+  const settings={activity:!!b.activity,casual:!!b.casual,broadcast:!!b.broadcast,listed:!!b.listed,presence:!!b.presence,alerts:!!b.alerts};
   await change('visibility/'+name,()=>settings);
-  await change('directory/players',d=>{d??={};if(settings.listed)d[name]={username:me.username,broadcast:settings.broadcast};else delete d[name];return d;});
+  await change('directory/players',d=>{d??={};if(settings.listed)d[name]={username:me.username,casual:settings.casual,broadcast:settings.broadcast};else delete d[name];return d;});
   return settings;
  }
  if(['edit-profile','preferences','player','friends','friend','challenge','invites'].includes(action)){
@@ -81,12 +81,24 @@ export default wrapper(async(req,res,b)=>{
   }
   const pair=id=>'friends/'+[name,id].sort().join('-');
   const relation=r=>r?.blocked?(r.blocked===name?'blocked':'unavailable'):r?.accepted?'friends':r?.from===name?'sent':r?.from?'received':'none';
-  if(action==='friends')return {list:(await Promise.all(me.contacts.map(async id=>({username:await displayName(id),state:relation((await read(pair(id)))?.value)})))).filter(x=>x.state!=='none')};
+  if(action==='friends')return {list:(await Promise.all(me.contacts.map(async id=>{
+   const state=relation((await read(pair(id)))?.value),username=await displayName(id);
+   if(state!=='friends'||!(await read('visibility/'+id))?.value?.activity)return {username,state};
+   const games=(await read('users/'+id))?.value?.games||[];
+   for(const game of games.slice(0,5)){
+    const g=(await read(roomKey(game)))?.value;
+    if(g?.rated&&g.phase==='finished'&&g.finishedAt&&g.result!=='Game aborted'){
+     const side=g.names.w===id?'White':'Black';
+     return {username,state,last:g.finishedAt,result:g.result.startsWith('Draw')?'Drew':g.result.startsWith(side)?'Won':'Lost'};
+    }
+   }
+   return {username,state};
+  }))).filter(x=>x.state!=='none')};
   if(action==='invites'){
    const ids=(await read('invites/'+name))?.value?.ids||[];
    const list=await Promise.all(ids.slice(0,24).map(async id=>{
     const g=(await read(roomKey(id)))?.value;
-    if(!g||g.phase!=='waiting'||Date.now()-g.since>86400000)return null;
+    if(!g||relation((await read(pair(g.names.w===name?g.expected?.b:g.names.w)))?.value)!=='friends'||g.phase!=='waiting'||Date.now()-g.since>86400000)return null;
     return {id,from:await displayName(g.names.w),minutes:g.seconds/60};
    }));return {list:list.filter(Boolean)};
   }
@@ -159,12 +171,16 @@ export default wrapper(async(req,res,b)=>{
  if(action.startsWith('club-')||action.startsWith('event-'))return clubs(action,b,name);
  if(action==='style'){
   if(!name)fail('Sign in to train against your style.',401);
+  const opponent=b.opponent?await findPlayer(b.opponent):null;
+  if(opponent&&(await read('friends/'+[name,opponent].sort().join('-')))?.value?.blocked)fail('Opponent unavailable.',403);
   const ids=(await profile(name)).games||[];
   const rows=await Promise.all(ids.slice(0,16).map(async id=>(await read(roomKey(id)))?.value));
   const samples=[];
   for(const g of rows){
    if(!g||g.phase!=='finished'||!g.moves?.length||g.startFen)continue;
-   const color=g.names.w===name?'w':g.names.b===name?'b':null;
+   if(g.variant||!Object.values(g.names).includes(name))continue;
+   const player=opponent||name;
+   const color=g.names.w===player?'w':g.names.b===player?'b':null;
    if(!color)continue;
    const chess=new Chess();
    for(const san of g.moves.slice(0,60)){
@@ -183,12 +199,13 @@ export default wrapper(async(req,res,b)=>{
  if(action==='watch'){
   const listed=(await read('directory/players'))?.value||{};
   const ids=(await read('competition/live'))?.value||[];
-  const games=await Promise.all(ids.slice(0,20).map(async ({id})=>{
+  const offset=Math.min(200,Math.max(0,Math.floor(Number(b.offset)||0)));
+  const games=await Promise.all(ids.slice(offset,offset+20).map(async ({id})=>{
    const g=(await read(roomKey(id)))?.value;
-   if(!g?.rated||!g.queue||g.phase!=='playing'||!listed[g.names.w]?.broadcast||!listed[g.names.b]?.broadcast||Date.now()-g.since>=g.clocks[g.turn]||g.moves.length<2&&Date.now()-g.since>=10000)return null;
-   return {id,w:listed[g.names.w].username,b:listed[g.names.b].username,ply:g.moves.length};
+   if(!g?.queue||(!g.rated&&(!listed[g.names.w]?.casual||!listed[g.names.b]?.casual))||g.phase!=='playing'||!listed[g.names.w]?.broadcast||!listed[g.names.b]?.broadcast||Date.now()-g.since>=g.clocks[g.turn]||g.moves.length<2&&Date.now()-g.since>=10000)return null;
+   return {id,mode:g.variant==='hill'?'King of the Hill':g.rated?'Rated':'Casual',w:listed[g.names.w].username,b:listed[g.names.b].username,ply:g.moves.length};
   }));
-  return {games:games.filter(Boolean)};
+  return {games:games.filter(Boolean),next:offset+20<ids.length?offset+20:null};
  }
  if(action==='learning'){
   if(!name)fail('Sign in first.',401);
@@ -203,10 +220,28 @@ export default wrapper(async(req,res,b)=>{
   });
   return {values:state||{}};
  }
- if(action==='cases'||action==='case-update'){
+ if(action==='cases'||action==='case-update'||action==='case-import'){
   if(!name)fail('Sign in first.',401);
   const staff=(process.env.RIVAL64_MODERATORS||'').split(',').map(x=>x.trim()).includes(name);
   const key='moderation/cases';
+  if(action==='case-import'){
+   if(!staff)fail('Reviewer access required.',403);
+   const batch=await reportBatch(b.cursor);
+   const records=await Promise.all(batch.keys.map(async path=>{
+    const report=(await read(path))?.value;
+    if(!gameId(report?.room)||!report.from||!['Fair play','Abuse','Game issue'].includes(report.reason))return;
+    const names=(await read(roomKey(report.room)))?.value?.names;
+    if(!names||![names.w,names.b].includes(report.from))return;
+    return {id:uuid(),from:report.from,room:report.room,subject:names.w===report.from?names.b:names.w,reason:report.reason,time:report.time,status:'Open'};
+   }));
+   let added=0;
+   await change(key,rows=>{
+    added=0;rows??=[];
+    for(const item of records)if(item&&!rows.some(x=>x.from===item.from&&x.room===item.room)){rows.push(item);added++;}
+    if(added)return rows;
+   });
+   return {added,next:batch.next};
+  }
   if(action==='case-update')await change(key,rows=>{
    const item=rows?.find(x=>x.id===b.id);
    if(!item)fail('Case unavailable.',404);
@@ -221,7 +256,7 @@ export default wrapper(async(req,res,b)=>{
   });
   const rows=(await read(key))?.value||[];
   return {staff,items:rows.filter(x=>staff||x.from===name||x.subject===name&&x.status!=='Open').map(x=>({
-   id:x.id,room:x.room,reason:x.reason,status:x.status,message:x.message,
+   until:x.status==='Upheld'&&x.reason==='Fair play'?(x.history?.at(-1)?.time||0)+86400000:null,id:x.id,room:x.room,reason:x.reason,status:x.status,message:x.message,
    review:staff&&!x.history?.some(step=>step.by===name)&&![x.from,x.subject].includes(name)&&['Open','Appealed'].includes(x.status),
    appeal:[x.from,x.subject].includes(name)&&!x.appealed&&['Dismissed','Upheld'].includes(x.status),
    ...(staff?{subject:x.subject,history:x.history}: {})
@@ -236,9 +271,22 @@ export default wrapper(async(req,res,b)=>{
   });
   await change('reports/'+b.id+'-'+name,()=>({room:b.id,from:name,reason:b.reason,time:Date.now()}));return {};
  }
+ if(action==='recall'){
+  if(!name)fail('Sign in to record practice.',401);
+  await change('users/'+name,a=>{
+   const p=a.practice?.find(x=>x.fen===b.fen);
+   if(!p||typeof b.san!=='string'||!new Chess(p.fen).move(b.san))fail('Unknown position or move.');
+   const now=Date.now();
+   if(now-(p.last||0)<86400000)return;
+   const solved=p.san===b.san;
+   if(p.saved&&now-p.saved>=604800000&&p.recall===undefined)p.recall=solved;
+   p.last=now;p.tries=(p.tries||0)+1;p.wins=(p.wins||0)+Number(solved);return a;
+  });
+  return {};
+ }
  if(action==='practice'){
   if(!name)fail('Sign in to save personal puzzles.',401);const c=new Chess();if(!c.load(b.fen)||!c.move(b.san))fail('Invalid training position.');
-  await change('users/'+name,a=>{a.practice??=[];if(a.practice.some(p=>p.fen===b.fen))return;a.practice.unshift({fen:b.fen,san:b.san});return a;});return {};
+  await change('users/'+name,a=>{a.practice??=[];if(a.practice.some(p=>p.fen===b.fen))return;a.practice.unshift({fen:b.fen,san:b.san,saved:Date.now(),source:/^[a-f0-9]{64}$/.test(b.source||'')?b.source:null});return a;});return {};
  }
  if(action==='archive'){
   if(!name)fail('Sign in to archive a game.',401);const c=parse(b.pgn),id=uuid();await change('archive/'+id,()=>({pgn:c.pgn(),name,title:String(b.title||'Imported game').slice(0,64)}));await remember(name,'imported',id);return {id};
@@ -273,3 +321,4 @@ export default wrapper(async(req,res,b)=>{
  }
  fail('Unknown action.',404);
 });
+

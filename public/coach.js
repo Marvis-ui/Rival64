@@ -278,12 +278,27 @@ function mountReview(right,place,data,go,position,variation){
   btn(drill,'Reveal answer',()=>msg.textContent=row.best.san+' · '+explainLine(row));
   btn(drill,'Save to my puzzles',async()=>{await call('practice',{fen:row.fen,san:row.best.san});noticeHub('Saved to My game puzzles.');});
  });
- btn(practice,'Save recurring mistakes',async()=>{
+ btn(practice,'Play the refutation',()=>{
+  const row=rows[position()-1];
+  drill.replaceChildren();
+  if(!row?.reply){elem('p','Select an analyzed move with a legal reply.',drill);return;}
+  const board=new Chess(row.fen);board.move(row.move.san);
+  const msg=elem('p','Find the strongest reply to '+row.move.san+'.',drill);msg.role='status';
+  let solved=false;
+  mini(drill,board,m=>{
+   if(solved)return;
+   if(m.san!==row.reply){msg.textContent=m.san+' is legal. Look for another reply.';return;}
+   solved=true;board.move(m);msg.textContent='Correct! '+explainLine(row);
+  },board.turn()==='b');
+  btn(drill,'Show reply',()=>msg.textContent=row.reply+' · '+explainLine(row));
+ });
+ btn(practice,'Save missed moves',async()=>{
   const candidates=rows.filter(x=>x.best&&x.side===side.value[0].toLowerCase()&&x.loss>=.05&&x.best.san!==x.move.san);
-  const theme=x=>x.best.captured?'capture':x.best.san.includes('+')||x.best.san.includes('#')?'check':x.best.piece;
-  const repeated=candidates.filter(x=>candidates.some(y=>y!==x&&theme(y)===theme(x))).sort((a,b)=>b.loss-a.loss).slice(0,5);
-  if(!repeated.length){noticeHub('No repeated missed move types found for this side so far.');return;}
-  for(const row of repeated)await call('practice',{fen:row.fen,san:row.best.san});
+
+  const source=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([data.fen,data.moves])))),n=>n.toString(16).padStart(2,'0')).join('');
+  const repeated=candidates.sort((a,b)=>b.loss-a.loss).slice(0,5);
+  if(!repeated.length){noticeHub('No significant missed moves found for this side so far.');return;}
+  for(const row of repeated)await call('practice',{fen:row.fen,san:row.best.san,source});
   noticeHub('Practice these '+repeated.length+' positions in Learn → From your games.');
  });
  const bestButton=btn(controls,'Show best move',()=>{
@@ -335,4 +350,5 @@ function reviewArrow(place,move){
  arrow.setAttribute('d','M12 -8 H'+(length-36)+' V-22 L'+length+' 0 L'+(length-36)+' 22 V8 H12 Z');
  svg.append(arrow);board.append(svg);
 }
+
 
