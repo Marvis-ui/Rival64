@@ -42,38 +42,83 @@ html[data-pieces=notation] .pieceArt .notation{display:block}
 .feature .quickTimes a{position:relative;z-index:2;display:grid;place-items:center;min-height:40px;padding:7px 12px;font-size:14px;font-weight:650;text-decoration:none;background:#292e30;border:1px solid #525b5d;border-radius:8px;color:#fff}
 .feature .quickTimes a:hover,.feature .quickTimes a:focus-visible{color:#ffb799;border-color:var(--accent);background:#392e29}
 .feature .moreClock{display:block;color:#e0e4de}
-#timePicker{max-width:900px;margin:0 auto;width:100%}
-.pickerBack{display:inline-block;padding:8px 0;color:#ffb69a;font-weight:650;text-decoration:none}
-.pickerHeader{margin:12px 0 22px}
-.pickerHeader h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.05em;line-height:1.15;margin:0}
-.pickerHeader p,.pickerHint{color:#c3cbca;margin:6px 0 0}
-#clockPanel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,30px)}
-#timePicker #setup{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);column-gap:clamp(20px,3vw,40px);row-gap:16px;align-items:start}
-#timePicker .clockLabel{display:none}
-#timePicker .clockGroups{margin:0;gap:18px;display:grid;grid-template-columns:minmax(0,1fr)}
-#timePicker .clockGroups fieldset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}
-#timePicker legend{color:#f4f4ed;font-size:15px;margin-bottom:8px;padding:0}
-#timePicker .clockGroups button{font-size:clamp(13px,1.15vw,16px);min-height:46px;min-width:0;width:100%;padding:6px 2px;margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
-#timePicker .clockGroups button.active{border-color:var(--accent);background:#42302a;box-shadow:inset 0 0 0 1px var(--accent);color:#ffc7ab}
-#timePicker .pickerHint{grid-column:1;font-size:13px;line-height:1.45}
-.pickerOptions{grid-column:2;grid-row:1/3;min-width:0;border-left:1px solid var(--line);padding-left:clamp(18px,2.4vw,32px);display:grid;gap:14px}
-#timePicker .pickerOptions label{display:block;margin:0;font-size:14px;color:#eef1ef}
-#timePicker input[type=checkbox]{width:18px;height:18px;margin:0 6px 0 0;vertical-align:middle;accent-color:var(--accent)}
-#timePicker select,#timePicker input[type=number]{display:block;width:100%;min-height:44px;margin:6px 0 0;font-size:16px}
-#timePicker #customFields:not([hidden]){display:grid;gap:10px}
-#clockSummary{border-top:1px solid var(--line);padding-top:18px;color:#ffbb9c;font-size:15px}
-#timePicker #create{width:100%;margin:0;min-height:48px;font-size:16px}
-#pickerNotice{margin:12px 0;color:#ffbf9e}
-@media(max-width:850px){
- #timePicker{max-width:560px}
- #timePicker #setup{grid-template-columns:minmax(0,1fr);gap:12px}
- #timePicker .clockGroups{gap:10px}
- #timePicker .clockGroups fieldset{gap:5px}
- #timePicker .clockGroups button{min-height:44px}
- .pickerOptions{grid-column:1;grid-row:auto;border:0;border-top:1px solid var(--line);padding:14px 0 0;gap:11px}
- #timePicker .pickerHeader{margin:4px 0 14px}
-}
 
+/* Online lobby */
+#timePicker:not([hidden]){
+ --play-size:min(860px,calc(100svh - 142px));
+ display:grid;grid-template-columns:minmax(0,var(--play-size)) minmax(330px, min(36%,460px));gap:clamp(16px,2vw,32px);align-items:start;justify-content:center;
+}
+#timePicker .arena{min-width:0;background:none;border:0;padding:0}
+#timePicker .player{height:48px;padding:5px 0}
+#timePicker .player strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#timePicker .player output{font-size:23px;min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
+#timePicker #bottomClock{color:#191c1e;background:#eeeee9}
+#pickerGear{border:0;padding:2px 6px;font-size:21px;background:none;color:#b5bcbe}
+#clockPanel{background:#202426;border:1px solid #373c3e;border-radius:14px;min-width:0;overflow:hidden}
+.playTabs{display:grid;grid-template-columns:repeat(3,1fr);background:#191c1e}
+#clockPanel .playTabs button{display:grid;place-items:center;gap:4px;padding:10px 0;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:12px;background:none;color:#bfc6c9}
+.playTabs span{font-size:21px;line-height:1;letter-spacing:-.08em}
+#clockPanel .playTabs [aria-pressed=true]{background:#24282b;color:#fff;border-bottom-color:var(--accent)}
+#playSetup,#playBrowse{padding:clamp(14px,1.3vw,22px)}
+#playSetup button,#playSetup select,#playBrowse button{font:650 14px/1.2 inherit;font-family:inherit;border-radius:8px}
+#clockToggle,#variantOptions select,#friendClock{width:100%;min-height:44px;background:#2c3033;color:#f5f4ee;border:1px solid #43484a;font-size:16px;text-align:center;font-weight:700}
+#clockToggle{position:relative}
+#clockToggle span:last-child{position:absolute;right:14px;top:12px;color:#c0c6c8}
+#clockSummary:before{content:'⚡';margin-right:8px;color:#ffca66}
+#variantOptions>label:first-child{display:block;font-size:0;margin:8px 0}
+#variantOptions select{display:block;font-size:16px;padding:8px;margin:0}
+#timePicker #ratedWrap{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:650;min-height:34px;margin:0}
+#timePicker #rated{appearance:none;display:block;margin:0;width:42px;height:24px;padding:3px;border:none;border-radius:18px;background:#535b60;cursor:pointer}
+#rated:before{content:'';display:block;width:18px;height:18px;background:#fff;border-radius:50%}
+#timePicker #rated:checked{background:#e58258}
+#rated:checked:before{transform:translateX(18px)}
+#timePicker #rated:disabled{opacity:.42}
+#timePicker #hillRules{font-size:13px;color:#ced5d8}
+.recentHead{display:flex;align-items:center;justify-content:space-between;min-height:34px}
+#playSetup #pinClock{font-size:13px;background:transparent;color:#ffc2a6;border:none;padding:6px}
+#timePicker .clockGroups{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0}
+#timePicker fieldset,#recentTimes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+#timePicker fieldset:nth-child(2),#timePicker fieldset:nth-child(3){grid-template-columns:repeat(4,minmax(0,1fr))}
+#timePicker fieldset:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+#timePicker legend,#recentLabel{font-size:13px;color:#e5e9e9;font-weight:650;padding:0}
+#timePicker legend{margin-bottom:6px}
+#timePicker legend:before,#recentLabel:before{content:'◷';margin-right:7px;color:#ffa77f}
+#timePicker fieldset:nth-child(2) legend:before{content:'⚡'}
+#timePicker fieldset:nth-child(3) legend:before{color:#91d7b6}
+#recentLabel:before{content:'↺'}
+#timePicker fieldset button,#recentTimes button{width:100%;min-width:0;min-height:39px;font-size:13px;font-weight:650;white-space:nowrap;padding:6px 1px;margin:0;background:#303538;border:1px solid #41474a;color:#ecedee}
+#timePicker fieldset button:hover,#recentTimes button:hover{background:#3a4245}
+#timePicker fieldset button.active,#recentTimes button.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#392e29;color:#ffceb8}
+#timeChoices>label{display:flex;align-items:center;gap:7px;color:#cdd3d4;font-size:14px;margin:0}
+#customClock{accent-color:var(--accent)}
+#timePicker #customFields{font-size:13px;margin:10px 0}
+#timePicker #create{width:100%;min-height:50px;font-weight:800;font-size:18px;margin:14px 0 0}
+#timePicker #friendClock{margin-top:10px;font-size:15px}
+#pickerNotice:empty{display:none}
+#pickerNotice{margin:8px 0;color:#ffbf9e;font-size:14px}
+#playBrowse{min-height:320px}
+#playBrowse a{display:block;padding:14px 0;border-bottom:1px solid var(--line);text-decoration:none}
+#playBrowse input{display:block;width:100%;padding:10px;margin:8px 0}
+@media(min-width:761px) and (max-height:850px){
+ #playSetup{padding:11px 15px}
+ #timePicker .clockGroups{gap:7px;margin:7px 0}
+ #timePicker fieldset button,#recentTimes button{min-height:34px}
+ #clockToggle,#variantOptions select,#friendClock{min-height:38px}
+ #timePicker #create{min-height:43px;margin-top:10px}
+ #clockPanel .playTabs button{padding:7px 0}
+}
+@media(max-width:940px){
+ #timePicker:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(302px,43%);gap:12px}
+ #timePicker .clockGroups fieldset button{font-size:12px}
+}
+@media(max-width:760px){
+ #timePicker:not([hidden]){grid-template-columns:minmax(0,520px)}
+ #timePicker .arena{width:min(100%,42svh);margin:auto}
+ #timePicker .player{height:36px}
+ #timePicker .player output{font-size:17px;min-width:68px}
+ #timePicker .avatar{width:26px;height:26px;font-size:18px}
+ #timePicker fieldset button,#recentTimes button{min-height:44px}
+}
 .studyRow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:10px 0}
 .studyRow a{flex:1;overflow-wrap:anywhere;min-width:0}
 .studyRow button{font-size:13px;padding:8px}

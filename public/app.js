@@ -116,44 +116,117 @@ async function choose(sq){if(playMode==="bot"&&!botStarted)return;if(canQueue()&
  const p=displayed.get(sq);selected=selected!==sq&&p?.color===displayed.turn()?sq:null;draw();
 }
 function promote(side=playerSide()){if($("autoQueen").checked)return Promise.resolve("q");return new Promise(resolve=>{const dlg=$('promotion');$('choices').replaceChildren();for(const type of ['q','r','b','n']){const b=document.createElement('button');b.setAttribute('aria-label',labels[type]);b.append(pieceArt(type,side));b.onclick=()=>dlg.close(type);$('choices').append(b);}dlg.returnValue='';dlg.addEventListener('close',()=>resolve(dlg.returnValue),{once:true});dlg.showModal();});}
+function clockValue(){
+ return $('customClock').checked?[Number($('clockMinutes').value),Number($('clockExtra').value)]:clock;
+}
+function clockLabel([m,i]){return i?m+' + '+i:m+' min';}
+function clockStorage(key){
+ try{return JSON.parse(localStorage.getItem('r64-clock-'+key)||'[]').filter(v=>typeof v==='string'&&/^\d{1,3},\d{1,2}$/.test(v)&&v.split(',')[0]>=1&&v.split(',')[0]<=180&&v.split(',')[1]<=60).slice(0,3);}
+ catch{return [];}
+}
+function saveClockList(key,list){
+ try{localStorage.setItem('r64-clock-'+key,JSON.stringify([...new Set(list)].slice(0,3)));}catch{note('Clock preferences unavailable on this device.');}
+}
+function recentClocks(){
+ const pins=clockStorage('pins'),recent=clockStorage('recent');
+ const choices=[...new Set([...pins,...recent,'5,0','1,1','3,2'])].slice(0,3);
+ $('recentLabel').textContent=pins.length?'Pinned & recent':recent.length?'Recent':'Popular';
+ $('recentTimes').replaceChildren();
+ for(const value of choices){
+  const button=document.createElement('button');button.dataset.recent=value;
+  button.textContent=(pins.includes(value)?'★ ':'')+clockLabel(value.split(',').map(Number));
+  button.onclick=()=>selectClock(value);$('recentTimes').append(button);
+ }
+}
+function selectClock(value,custom=false){
+ const pair=value.split(',').map(Number);
+ const preset=[...document.querySelectorAll('[data-clock]')].some(b=>b.dataset.clock===value);
+ if((custom||!preset)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=1&&pair[0]<=180&&Number.isInteger(pair[1])&&pair[1]>=0&&pair[1]<=60){
+  $('clockMinutes').value=pair[0];$('clockExtra').value=pair[1];$('customClock').checked=true;
+ }else{clock=preset?pair:[5,0];$('customClock').checked=false;}
+ clockSummary();
+}
 function clockSummary(){
  const custom=$('customClock').checked;
- const [min,inc]=custom?[Number($('clockMinutes').value),Number($('clockExtra').value)]:clock;
- for(const b of document.querySelectorAll('[data-clock]')){
-  const active=!custom&&b.dataset.clock===clock.join(',');
+ const [min,inc]=clockValue(),value=[min,inc].join(',');
+ for(const b of document.querySelectorAll('[data-clock],[data-recent]')){
+  const active=b.dataset.recent?b.dataset.recent===value:!custom&&b.dataset.clock===value;
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
  }
  $('customFields').hidden=!custom;
- if($('clockSummary')){
-  const valid=!custom||($('clockMinutes').checkValidity()&&$('clockExtra').checkValidity());
-  $('clockSummary').textContent=valid?min+' min'+(inc?' + '+inc+' sec per move':' · No increment')+' · '+($('rated').checked?'Rated':'Casual'):'Choose a valid time';
- }
+ if($('timePicker').hidden)return;
+ const valid=!custom||($('clockMinutes').checkValidity()&&$('clockExtra').checkValidity());
+ const type=min<3?'Bullet':min<10?'Blitz':min<60?'Rapid':'Classical';
+ $('clockSummary').textContent=valid?clockLabel([min,inc])+' ('+type+')':'Choose a valid time';
+ $('clockToggle').title=min+' minutes each, '+inc+' seconds added per move';
+ for(const side of ['topClock','bottomClock'])$(side).textContent=valid?min+':00':'—';
+ const pinned=clockStorage('pins').includes(value);
+ $('pinClock').setAttribute('aria-pressed',String(pinned));$('pinClock').disabled=!valid;
+ $('pinClock').textContent=pinned?'★ Unpin':'☆ Pin';
 }
-for(const button of document.querySelectorAll('[data-clock]'))button.onclick=()=>{
- $('customClock').checked=false;clock=button.dataset.clock.split(',').map(Number);clockSummary();
-};
+for(const button of document.querySelectorAll('[data-clock]'))button.onclick=()=>selectClock(button.dataset.clock);
 function openClockPicker(params){
  playMode='queue';$('home').hidden=true;$('match').hidden=true;$('timePicker').hidden=false;
- const panel=$('clockPanel'),setup=$('setup'),grid=setup.querySelector('.clockGroups');
- setup.hidden=false;$('ratedWrap').hidden=false;
- const controls=document.createElement('div');controls.className='pickerOptions';
- const summary=document.createElement('strong');summary.id='clockSummary';summary.setAttribute('aria-live','polite');
- const hint=document.createElement('p');hint.className='pickerHint';hint.textContent='3 + 2 means 3 minutes each, with 2 seconds added after every move.';
- panel.append(setup);setup.prepend(grid);grid.after(hint,controls);
- controls.append($('variant').parentElement,$('hillRules'),$('ratedWrap'),$('customClock').parentElement,$('customFields'),summary,$('create'));
- $('create').textContent='Find a match';
- const value=params.get('clock')||'5,0';
- const preset=[...grid.querySelectorAll('[data-clock]')].find(b=>b.dataset.clock===value);
- const [min,inc]=value.split(',').map(Number);
- if((params.has('custom')||!preset)&&Number.isInteger(min)&&min>=1&&min<=180&&Number.isInteger(inc)&&inc>=0&&inc<=60){
-  $('clockMinutes').value=min;$('clockExtra').value=inc;$('customClock').checked=true;
- }else clock=preset?[min,inc]:[5,0];
+ const arena=document.querySelector('#match .arena');
+ $('timePicker').prepend(arena);$('board').inert=true;
+ draw();$('topName').textContent='Opponent';$('bottomName').textContent='You';
+ const gear=document.createElement('button');gear.id='pickerGear';gear.textContent='⚙';gear.setAttribute('aria-label','Board preferences');
+ gear.onclick=()=>$('matchSettings').click();$('topClock').after(gear);
+ profile().then(a=>{if(!id&&a.username)$('bottomName').textContent=a.username;}).catch(()=>{});
+ const setup=$('setup'),grid=setup.querySelector('.clockGroups');
+ $('ratedWrap').hidden=false;$('ratedWrap').lastChild.textContent='Rated';
+ $('ratedWrap').append($('rated'));$('rated').setAttribute('role','switch');
+ $('variantOptions').append($('variant').parentElement,$('hillRules'),$('ratedWrap'));
+ $('timeChoices').append(grid,$('customClock').parentElement,$('customFields'));
+ $('startActions').append($('create'));$('create').textContent='Start Game';
+ $('clockToggle').onclick=()=>{
+  const closed=$('timeChoices').hidden=!$('timeChoices').hidden;
+  $('clockToggle').setAttribute('aria-expanded',String(!closed));$('clockToggle').lastElementChild.textContent=closed?'⌄':'⌃';
+ };
+ $('pinClock').onclick=()=>{
+  const key=clockValue().join(','),pins=clockStorage('pins');
+  saveClockList('pins',pins.includes(key)?pins.filter(k=>k!==key):[key,...pins]);recentClocks();clockSummary();
+ };
+ $('friendClock').onclick=()=>{
+  const timing=clockValue();
+  if($('customClock').checked&&(!$('clockMinutes').reportValidity()||!$('clockExtra').reportValidity()))return;
+  location.href='/?play=friend&clock='+timing.join(',')+'&variant='+$('variant').value;
+ };
+ for(const name of ['newGame','games','players'])$(name+'Tab').onclick=()=>playTabView(name);
  $('variant').value=['hill','960'].includes(params.get('variant'))?params.get('variant'):'standard';
  $('rated').checked=params.get('rated')==='1';$('variant').onchange();
- setup.addEventListener('input',clockSummary);setup.addEventListener('change',clockSummary);clockSummary();
- if(params.get('result')==='expired')note('Search expired. Try another clock or search again.');
- if(params.get('result')==='cancelled')note('Search canceled. Your settings are ready.');
- document.title='Choose a clock · Rival64';
+ $('playSetup').addEventListener('input',clockSummary);$('playSetup').addEventListener('change',clockSummary);
+ recentClocks();selectClock(params.get('clock')||clockStorage('pins')[0]||clockStorage('recent')[0]||'5,0',params.has('custom'));
+ if(params.has('result'))note(params.get('result')==='expired'?'Search expired. Try another clock.':'Search canceled. Your settings are ready.');
+ document.title='Play online · Rival64';
+}
+async function playTabView(name){
+ for(const tab of ['newGame','games','players'])$(tab+'Tab').setAttribute('aria-pressed',String(tab===name));
+ $('playSetup').hidden=name!=='newGame';$('playBrowse').hidden=name==='newGame';
+ const box=document.createElement('div');$('playBrowse').replaceChildren(box);
+ if(name==='newGame')return;
+ if(name==='games'){
+  elem('h2','Live games',box);const games=elem('div',null,box);
+  async function showGames(offset=0){
+   const data=await call('watch',{offset});
+   for(const g of data.games)link(games,g.w+' vs '+g.b+' · '+g.mode,'/?game='+g.id);
+   if(data.next!=null){const more=btn(games,'More games',async()=>{await showGames(data.next);more.remove();});}
+   else if(!games.querySelector('a'))elem('p','No public games in progress.',games);
+  }
+  try{await showGames();}catch{elem('p','Live games are unavailable right now.',games);}
+  link(box,'My game history →','/?tab=profile');return;
+ }
+ elem('h2','Find a player',box);
+ const form=elem('form',null,box),field=input(form,'Username'),submit=elem('button','Search',form),results=elem('div',null,box);
+ field.required=true;field.maxLength=24;results.role='status';
+ form.onsubmit=async e=>{
+  e.preventDefault();submit.disabled=true;results.replaceChildren();
+  try{const {list}=await call('directory',{term:field.value.trim()});
+   if(!list.length)elem('p','No matching players.',results);
+   for(const n of list)link(results,n,'/?tab=profile&player='+encodeURIComponent(n));
+  }catch(err){elem('p',err.message,results);}finally{submit.disabled=false;}
+ };
+ link(box,'My friends →','/?tab=profile');
 }
 $('variant').onchange=()=>{
  const hill=$('variant').value!=='standard';
@@ -163,14 +236,17 @@ $('variant').onchange=()=>{
 };
 $('create').onclick=async()=>{if($('create').disabled)return;
  $('create').disabled=true;note('');try{const timing=$('customClock').checked?[Number($('clockMinutes').value),Number($('clockExtra').value)]:clock;if($('customClock').checked&&(!$('clockMinutes').reportValidity()||!$('clockExtra').reportValidity()))return;const picking=!$('timePicker').hidden;
- if(picking){$('setup').inert=true;note('Starting search…');}
+ if(picking){$('clockPanel').inert=true;note('Starting search…');}
  const g=await request('',{variant:$('variant').value,minutes:timing[0],increment:timing[1],preference:$("queueSide").value,queue:playMode==='queue',rated:playMode==='queue'&&document.getElementById('rated').checked});id=g.id;rotated=false;
  if(picking){
+  saveClockList('recent',[timing.join(','),...clockStorage('recent')]);
+  $('pickerGear').remove();$('board').inert=false;
+  document.querySelector('#match .layout').prepend(document.querySelector('#timePicker .arena'));
   $('timePicker').hidden=true;$('match').hidden=false;$('localActions').hidden=true;
   document.title='Play online · Rival64';window.scrollTo(0,0);
  }
  history[picking?'replaceState':'pushState']({custom:$('customClock').checked},'','?game='+id);adopt(g);draw();
- }catch(e){note(e.message);}finally{$('setup').inert=false;$('create').disabled=false;}};
+ }catch(e){note(e.message);}finally{$('clockPanel').inert=false;$('create').disabled=false;}};
 $('join').onclick=()=>action('join');$('rematch').onclick=()=>action('rematch');$('resign').onclick=()=>$('confirm').showModal();$('cancel').onclick=()=>$('confirm').close();$('yes').onclick=()=>{$('confirm').close();action('resign');};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);note('Invite link copied.');}catch{$('manual').hidden=false;$('manual').value=location.href;$('manual').select();note('Copy this link to invite your opponent.');}};
 function stopPlayback(){clearInterval(playback);playback=null;}
